@@ -1,0 +1,242 @@
+package vault
+
+import (
+	"database/sql"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+// Secret represents a stored secret with metadata.
+type Secret struct {
+	Name      string    `json:"name"`
+	Value     string    `json:"-"` // never serialized
+	Tags      string    `json:"tags,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	UsedAt    time.Time `json:"used_at,omitempty"`
+}
+
+// Store manages the encrypted SQLite vault.
+type Store struct {
+	db  *sql.DB
+	key []byte // derived AES key
+}
+
+// DefaultVaultDir returns the default vault directory (~/.vibekey/).
+func DefaultVaultDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("get home dir: %w", err)
+	}
+	return filepath.Join(home, ".vibekey"), nil
+}
+
+// DefaultVaultPath returns the default vault database path.
+func DefaultVaultPath() (string, error) {
+	dir, err := DefaultVaultDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "vault.db"), nil
+}
+
+// VaultExists checks if the vault database exists.
+func VaultExists() (bool, error) {
+	path, err := DefaultVaultPath()
+	if err != nil {
+		return false, err
+	}
+	_, err = os.Stat(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// OpenStore opens (or creates) the vault at the default path.
+func OpenStore() (*Store, error) {
+	masterKey, err := GetMasterKey()
+	if err != nil {
+		return nil, err
+	}
+
+	vaultPath, err := DefaultVaultPath()
+	if err != nil {
+		return nil, err
+	}
+
+	return OpenStoreAt(vaultPath, masterKey)
+}
+
+// OpenStoreAt opens (or creates) the vault at the given path with the given master key.
+func OpenStoreAt(dbPath string, masterKey string) (*Store, error) {
+	dir := filepath.Dir(dbPath)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, fmt.Errorf("create vault dir: %w", err)
+	}
+
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+
+	s := &Store{
+		db:  db,
+		key: DeriveKey(masterKey),
+	}
+
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	return s, nil
+}
+
+// Close releases the database connection.
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+func (s *Store) migrate() error {
+	migrations := []string{
+		`CREATE TABLE IF NOT EXISTS secrets (
+			name       TEXT PRIMARY KEY,
+			value      TEXT NOT NULL,
+			tags       TEXT DEFAULT '',
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			used_at    DATETIME
+		)`,
+		`CREATE TABLE IF NOT EXISTS profiles (
+			name TEXT PRIMARY KEY,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
+		`CREATE TABLE IF NOT EXISTS profile_entries (
+			profile_name TEXT NOT NULL,
+			secret_name  TEXT NOT NULL,
+			env_var      TEXT NOT NULL,
+			PRIMARY KEY (profile_name, secret_name),
+			FOREIGN KEY (profile_name) REFERENCES profiles(name) ON DELETE CASCADE,
+			FOREIGN KEY (secret_name) REFERENCES secrets(name) ON DELETE CASCADE
+		)`,
+		`CREATE TABLE IF NOT EXISTS audit_log (
+			id         INTEGER PRIMARY KEY AUTOINCREMENT,
+			action     TEXT NOT NULL,
+			client     TEXT DEFAULT '',
+			project    TEXT DEFAULT '',
+			variables  TEXT DEFAULT '',
+			timestamp  DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
+		`CREATE TABLE IF NOT EXISTS unlock_sessions (
+			id         INTEGER PRIMARY KEY AUTOINCREMENT,
+			expires_at DATETIME NOT NULL,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		)`,
+	}
+
+	for _, m := range migrations {
+		if _, err := s.db.Exec(m); err != nil {
+			return fmt.Errorf("migration: %w", err)
+		}
+	}
+	return nil
+}
+
+// SetSecret stores or updates an encrypted secret.
+func (s *Store) SetSecret(name, plaintext, tags string) error {
+	encrypted, err := Encrypt(plaintext, s.key)
+	if err != nil {
+		return fmt.Errorf("encrypt secret: %w", err)
+	}
+
+	_, err = s.db.Exec(`
+		INSERT INTO secrets (name, value, tags, updated_at)
+		VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(name) DO UPDATE SET
+			value = excluded.value,
+			tags = excluded.tags,
+			updated_at = CURRENT_TIMESTAMP
+	`, name, encrypted, tags)
+	if err != nil {
+		return fmt.Errorf("store secret: %w", err)
+	}
+	return nil
+}
+
+// GetSecret retrieves and decrypts a secret by name.
+func (s *Store) GetSecret(name string) (*Secret, error) {
+	var sec Secret
+	var encrypted string
+	var usedAt sql.NullTime
+
+	err := s.db.QueryRow(`SELECT name, value, tags, created_at, updated_at, used_at FROM secrets WHERE name = ?`, name).
+		Scan(&sec.Name, &encrypted, &sec.Tags, &sec.CreatedAt, &sec.UpdatedAt, &usedAt)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("secret %q not found", name)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query secret: %w", err)
+	}
+
+	plaintext, err := Decrypt(encrypted, s.key)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt secret %q: %w", name, err)
+	}
+
+	sec.Value = plaintext
+	if usedAt.Valid {
+		sec.UsedAt = usedAt.Time
+	}
+
+	s.db.Exec(`UPDATE secrets SET used_at = CURRENT_TIMESTAMP WHERE name = ?`, name)
+
+	return &sec, nil
+}
+
+// ListSecrets returns metadata for all stored secrets.
+func (s *Store) ListSecrets() ([]Secret, error) {
+	rows, err := s.db.Query(`SELECT name, tags, created_at, updated_at, used_at FROM secrets ORDER BY name`)
+	if err != nil {
+		return nil, fmt.Errorf("list secrets: %w", err)
+	}
+	defer rows.Close()
+
+	var secrets []Secret
+	for rows.Next() {
+		var sec Secret
+		var usedAt sql.NullTime
+		if err := rows.Scan(&sec.Name, &sec.Tags, &sec.CreatedAt, &sec.UpdatedAt, &usedAt); err != nil {
+			return nil, fmt.Errorf("scan secret: %w", err)
+		}
+		if usedAt.Valid {
+			sec.UsedAt = usedAt.Time
+		}
+		secrets = append(secrets, sec)
+	}
+	return secrets, rows.Err()
+}
+
+// RemoveSecret deletes a secret by name.
+func (s *Store) RemoveSecret(name string) error {
+	res, err := s.db.Exec(`DELETE FROM secrets WHERE name = ?`, name)
+	if err != nil {
+		return fmt.Errorf("delete secret: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("secret %q not found", name)
+	}
+	return nil
+}
+
+// SecretExists reports whether a secret with the given name exists.
+func (s *Store) SecretExists(name string) (bool, error) {
+	var count int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM secrets WHERE name = ?`, name).Scan(&count)
+	return count > 0, err
+}

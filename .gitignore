@@ -1,0 +1,30 @@
+# Binaries
+/vibekey
+/vibekey.exe
+dist/
+
+# IDE
+.idea/
+.vscode/
+.cursor/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Go
+vendor/
+
+# Test
+coverage.out
+*.test
+*.out
+
+# Secrets (never commit!)
+.env
+.env.local
+.env.*.local
+vault.db

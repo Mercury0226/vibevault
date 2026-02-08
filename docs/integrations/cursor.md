@@ -1,0 +1,71 @@
+# Cursor Integration
+
+## Automatic Setup
+
+```bash
+vibekey install cursor
+# Restart Cursor to activate
+```
+
+This writes the MCP configuration to `~/.cursor/mcp.json` (global, all projects).
+
+## What Gets Written
+
+```json
+{
+  "mcpServers": {
+    "vibekey": {
+      "command": "/path/to/vibekey",
+      "args": ["mcp-server"]
+    }
+  }
+}
+```
+
+## Manual Setup
+
+If you prefer to configure manually:
+
+1. Open Cursor Settings (Ctrl+Shift+J)
+2. Navigate to **MCP** section
+3. Click **Add new global MCP server**
+4. Enter the configuration above (replace `/path/to/vibekey` with the actual binary path)
+
+## Config File Location
+
+| OS | Path |
+|---|---|
+| Windows | `%USERPROFILE%\.cursor\mcp.json` |
+| macOS | `~/.cursor/mcp.json` |
+| Linux | `~/.cursor/mcp.json` |
+
+## Available MCP Tools in Cursor
+
+Once installed, the AI in Cursor can use these tools:
+
+| Tool | What It Does |
+|---|---|
+| `profiles_list` | List your profiles and env var mappings |
+| `project_inspect` | See what the current project needs |
+| `env_materialize` | Write .env.local for the project |
+| `env_inject` | Get the `vibekey run` command |
+| `audit_tail` | Check recent secret access log |
+| `secrets_list` | List stored secret names |
+
+## Usage Example
+
+After installing, just tell Cursor:
+
+> "Set up the .env for this project"
+
+The AI will call `project_inspect` to see what's needed, then `env_materialize` to write the file. No secrets appear in the chat.
+
+## Project-Level Config
+
+For project-specific MCP config (instead of global), create `.cursor/mcp.json` in the project root with the same format.
+
+## Troubleshooting
+
+- **MCP server not appearing**: Restart Cursor after running `vibekey install cursor`
+- **Vault not found**: Run `vibekey init` first to create your vault
+- **Permission error**: Ensure vibekey binary is executable
