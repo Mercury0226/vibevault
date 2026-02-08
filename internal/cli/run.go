@@ -6,9 +6,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/spf13/cobra"
 	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -43,7 +42,7 @@ var runCmd = &cobra.Command{
 			return err
 		}
 
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -71,11 +70,11 @@ var runCmd = &cobra.Command{
 
 		if cfg.ExtraSecrets != nil {
 			for secretName, envVar := range cfg.ExtraSecrets {
-				sec, err := store.GetSecret(secretName)
+				val, err := store.GetSecretValue(secretName)
 				if err != nil {
 					return fmt.Errorf("extra secret %s: %w", secretName, err)
 				}
-				envValues[envVar] = sec.Value
+				envValues[envVar] = val
 			}
 		}
 

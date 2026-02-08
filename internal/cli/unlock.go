@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/Mercury0226/vibekey/internal/vault"
 )
 
 func init() {
@@ -18,11 +17,11 @@ func init() {
 var unlockCmd = &cobra.Command{
 	Use:   "unlock",
 	Short: "Create a time-limited unlock session for sensitive operations",
-	Long:  "Enables sensitive tools like secret.reveal for the specified duration. After the TTL expires, the session is automatically revoked.",
+	Long:  "Enables sensitive operations (materialize/inject/run) for the specified duration. After the TTL expires, the session is automatically revoked.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ttl, _ := cmd.Flags().GetDuration("ttl")
 
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -33,7 +32,7 @@ var unlockCmd = &cobra.Command{
 		}
 
 		fmt.Printf("Unlocked for %s (until %s)\n", ttl, time.Now().Add(ttl).Format("15:04:05"))
-		fmt.Println("Sensitive operations (e.g., secret reveal) are now available.")
+		fmt.Println("Sensitive operations (materialize/inject/run) are now available.")
 		fmt.Println("Run 'vibekey lock' to revoke early.")
 		return nil
 	},
@@ -43,7 +42,7 @@ var lockCmd = &cobra.Command{
 	Use:   "lock",
 	Short: "Revoke all unlock sessions",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}

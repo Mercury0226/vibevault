@@ -16,11 +16,16 @@ This writes the MCP configuration to Cline's settings directory.
   "mcpServers": {
     "vibekey": {
       "command": "/path/to/vibekey",
-      "args": ["mcp-server"]
+      "args": ["mcp-server", "--client", "cline", "--token-env", "VIBEKEY_MCP_TOKEN"],
+      "env": {
+        "VIBEKEY_MCP_TOKEN": "<generated-token>"
+      }
     }
   }
 }
 ```
+
+> Note: `vibekey install cline` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
 
 ## Manual Setup
 

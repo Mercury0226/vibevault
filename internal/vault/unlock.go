@@ -1,9 +1,13 @@
 package vault
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
+
+// ErrUnlockRequired indicates that a sensitive operation requires an active unlock session.
+var ErrUnlockRequired = errors.New("vault is locked; run 'vibekey unlock --ttl 1h'")
 
 // CreateUnlockSession creates a time-limited unlock session.
 func (s *Store) CreateUnlockSession(ttl time.Duration) error {
@@ -28,6 +32,18 @@ func (s *Store) IsUnlocked() (bool, error) {
 		return false, fmt.Errorf("check unlock: %w", err)
 	}
 	return count > 0, nil
+}
+
+// RequireUnlocked returns ErrUnlockRequired if there is no active unlock session.
+func (s *Store) RequireUnlocked() error {
+	unlocked, err := s.IsUnlocked()
+	if err != nil {
+		return err
+	}
+	if !unlocked {
+		return ErrUnlockRequired
+	}
+	return nil
 }
 
 // RevokeUnlock deletes all unlock sessions.

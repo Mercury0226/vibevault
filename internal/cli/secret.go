@@ -33,7 +33,7 @@ Secret names use dot notation: service.key_name (e.g., openai.api_key, supabase.
 		tags, _ := cmd.Flags().GetString("tags")
 		value, _ := cmd.Flags().GetString("value")
 
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -80,14 +80,14 @@ var getCmd = &cobra.Command{
 	Short: "Show secret metadata (value is never printed)",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
 		defer store.Close()
 
 		// We call GetSecret but never print the value
-		sec, err := store.GetSecret(args[0])
+		sec, err := store.GetSecretMetadata(args[0])
 		if err != nil {
 			return err
 		}
@@ -108,7 +108,7 @@ var listCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all secrets (metadata only, no values)",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -143,7 +143,7 @@ var removeCmd = &cobra.Command{
 	Short: "Delete a secret from the vault",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}

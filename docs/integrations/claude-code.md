@@ -16,11 +16,16 @@ This writes the MCP configuration to `~/.claude/mcp.json` (global, all projects)
   "mcpServers": {
     "vibekey": {
       "command": "/path/to/vibekey",
-      "args": ["mcp-server"]
+      "args": ["mcp-server", "--client", "claude-code", "--token-env", "VIBEKEY_MCP_TOKEN"],
+      "env": {
+        "VIBEKEY_MCP_TOKEN": "<generated-token>"
+      }
     }
   }
 }
 ```
+
+> Note: `vibekey install claude-code` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
 
 ## Manual Setup
 
@@ -37,7 +42,7 @@ Create or edit `~/.claude/mcp.json`:
 }
 ```
 
-Replace `/path/to/vibekey` with the actual binary path (run `which vibekey` or `where vibekey`).
+Replace `/path/to/vibekey` with the actual binary path (run `which vibekey` or `where vibekey`). If you edit manually, make sure the token values match your local install.
 
 ## Config File Location
 

@@ -73,7 +73,7 @@ The core security invariant: **MCP tools never return secret values in their res
 
 **Why this matters**: AI coding tools relay MCP tool responses through the language model. If a secret value appears in the MCP response, it enters the model's context window, conversation logs, and potentially telemetry. By never returning values via MCP, we prevent this entire class of exfiltration.
 
-### 4. Unlock / Reveal Session
+### 4. Unlock / Sensitive Session
 
 For cases where explicit value access is needed (e.g., debugging):
 
@@ -81,16 +81,23 @@ For cases where explicit value access is needed (e.g., debugging):
 - Session stored in the vault DB with an expiry timestamp
 - Expired sessions are automatically cleaned up on every check
 - `vibekey lock` revokes all sessions immediately
-- The `secret.reveal` MCP tool (future) checks for active session before returning any value
+- Sensitive operations require unlock: `run`, `materialize`, `env_materialize`, `env_inject`
+- The `secret.reveal` MCP tool (future) also checks for an active session
 
-### 5. Minimum Exposure (Project Scoping)
+### 5. MCP Client Auth + Policy
+
+- Each MCP client gets a unique token (stored as a hash in the vault)
+- MCP processes must present a valid token to enable sensitive tools
+- Policy rules are per-client × per-project × operation (default deny for sensitive operations)
+
+### 6. Minimum Exposure (Project Scoping)
 
 - Each project's `vibekey.toml` declares exactly which profiles it uses
 - `vibekey run` and `vibekey materialize` only inject the declared subset
 - MCP tools respect project scope: `project_inspect` and `env_materialize` only operate on declared profiles
 - Extra secrets can be added per-project but must be explicitly declared
 
-### 6. Audit Trail
+### 7. Audit Trail
 
 Every secret access is logged:
 
@@ -103,14 +110,16 @@ ID  ACTION       CLIENT  PROJECT                  TIMESTAMP
 
 **Logged fields**: action, client (cli/mcp), project path, variable names, timestamp
 **Never logged**: secret values
+**Integrity**: audit log entries are chained with HMAC (verify with `vibekey audit verify`)
 
-### 7. Git Safety
+### 8. Git + AI Safety
 
-- `vibekey materialize` automatically adds the output file to `.gitignore`
+- `vibekey materialize` automatically updates `.gitignore` and AI ignore files
+- Materialized files use restrictive permissions (0600 on Unix; best-effort ACL on Windows)
 - `vibekey.toml` is designed to be committed (contains no secrets)
 - The vault directory (`~/.vibekey/`) is outside any project repo
 
-### 8. Input Validation
+### 9. Input Validation
 
 - Secret names must follow dot notation (`service.key_name`)
 - Profile names are validated for allowed characters
@@ -119,21 +128,20 @@ ID  ACTION       CLIENT  PROJECT                  TIMESTAMP
 
 ## Known Limitations (MVP)
 
-1. **No per-client MCP auth**: Any process that can launch `vibekey mcp-server` via stdio can access the vault. This is acceptable for single-user local use but needs attention for team deployments.
+1. **Child process env visibility**: Secrets injected via `vibekey run` are visible to the entire process tree. This is inherent to env var injection.
 
-2. **Child process env visibility**: Secrets injected via `vibekey run` are visible to the entire process tree. This is inherent to env var injection.
+2. **Materialized files are plaintext**: `.env.local` files contain plaintext values. Mitigation: ignore files + restrictive permissions + audit logging.
 
-3. **Materialized files are plaintext**: `.env.local` files contain plaintext values. Mitigation: gitignore protection + audit logging.
+3. **No secret rotation**: MVP does not auto-rotate secrets. Planned for v1.
 
-4. **No secret rotation**: MVP does not auto-rotate secrets. Planned for v1.
-
-5. **No network encryption**: MVP is local-only. Team sync (v2) will require TLS + E2EE.
+4. **No network encryption**: MVP is local-only. Team sync (v2) will require TLS + E2EE.
 
 ## Security Checklist for Contributors
 
 - [ ] Never log, print, or return secret values in MCP responses
 - [ ] Always use `vault.ReadSecretFromTerminal` for interactive input (no echo)
-- [ ] Always call `EnsureGitignore` when writing files with secrets
+- [ ] Always call `EnsureIgnoreFiles` when writing files with secrets
+- [ ] Always set restrictive file permissions for secret files
 - [ ] Always call `LogAudit` when accessing secret values
 - [ ] Test that `vibekey get` shows "***" not the actual value
 - [ ] Test that MCP tool responses contain no secret values

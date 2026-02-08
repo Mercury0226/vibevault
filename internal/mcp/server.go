@@ -6,20 +6,28 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/Mercury0226/vibekey/internal/project"
+	"github.com/Mercury0226/vibekey/internal/secure"
 	"github.com/Mercury0226/vibekey/internal/vault"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+// ServerOptions configures MCP tool registration.
+type ServerOptions struct {
+	ClientID       string
+	EnableSensitive bool
+}
+
 // RegisterTools creates and returns an MCP server with all VibeKey tools.
-func RegisterTools(store *vault.Store) *mcp.Server {
+func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "vibekey",
 		Version: "0.1.0",
 	}, nil)
 
-	h := &handler{store: store}
+	h := &handler{store: store, clientID: opts.ClientID}
 
 	type emptyArgs struct{}
 
@@ -64,30 +72,35 @@ func RegisterTools(store *vault.Store) *mcp.Server {
 		Filename    string `json:"filename" jsonschema:"description=Output filename (default .env.local)."`
 	}
 
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "env_materialize",
-		Description: "Write the project's required secrets to a .env.local file. Returns a redacted preview (no actual values). Also ensures .env.local is in .gitignore.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, args envMaterializeArgs) (*mcp.CallToolResult, any, error) {
-		return h.envMaterialize(ctx, args.ProjectRoot, args.Filename)
-	})
+	if opts.EnableSensitive {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "env_materialize",
+			Description: "Write the project's required secrets to a .env.local file. Returns a redacted preview (no actual values). Also ensures .env.local is in .gitignore.",
+		}, func(ctx context.Context, req *mcp.CallToolRequest, args envMaterializeArgs) (*mcp.CallToolResult, any, error) {
+			return h.envMaterialize(ctx, args.ProjectRoot, args.Filename)
+		})
+	}
 
 	type envInjectArgs struct {
 		ProjectRoot string `json:"project_root" jsonschema:"description=Absolute path to the project root."`
 		Command     string `json:"command" jsonschema:"required,description=The command to wrap (e.g. npm run dev)."`
 	}
 
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "env_inject",
-		Description: "Return the vibekey run command that injects all required env vars for the project into a subprocess. Does NOT execute the command.",
-	}, func(ctx context.Context, req *mcp.CallToolRequest, args envInjectArgs) (*mcp.CallToolResult, any, error) {
-		return h.envInject(ctx, args.ProjectRoot, args.Command)
-	})
+	if opts.EnableSensitive {
+		mcp.AddTool(server, &mcp.Tool{
+			Name:        "env_inject",
+			Description: "Return the vibekey run command that injects all required env vars for the project into a subprocess. Does NOT execute the command.",
+		}, func(ctx context.Context, req *mcp.CallToolRequest, args envInjectArgs) (*mcp.CallToolResult, any, error) {
+			return h.envInject(ctx, args.ProjectRoot, args.Command)
+		})
+	}
 
 	return server
 }
 
 type handler struct {
 	store *vault.Store
+	clientID string
 }
 
 func text(s string) (*mcp.CallToolResult, any, error) {
@@ -244,6 +257,13 @@ func (h *handler) envMaterialize(_ context.Context, projectRoot, filename string
 		filename = ".env.local"
 	}
 
+	if err := h.requirePolicy(projectRoot, "env_materialize"); err != nil {
+		return textErr(err.Error())
+	}
+	if err := h.requireUnlocked(); err != nil {
+		return textErr(err.Error())
+	}
+
 	cfg, _, err := project.LoadConfigFromDir(projectRoot)
 	if err != nil {
 		return textErr(err.Error())
@@ -267,15 +287,15 @@ func (h *handler) envMaterialize(_ context.Context, projectRoot, filename string
 	}
 
 	for secretName, envVar := range cfg.ExtraSecrets {
-		sec, err := h.store.GetSecret(secretName)
+		val, err := h.store.GetSecretValue(secretName)
 		if err != nil {
 			return textErr(fmt.Sprintf("extra secret %s: %v", secretName, err))
 		}
-		envValues[envVar] = sec.Value
+		envValues[envVar] = val
 	}
 
 	outPath := filepath.Join(projectRoot, filename)
-	f, err := os.Create(outPath)
+	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		return textErr(fmt.Sprintf("create %s: %v", outPath, err))
 	}
@@ -290,8 +310,21 @@ func (h *handler) envMaterialize(_ context.Context, projectRoot, filename string
 		varNames = append(varNames, envVar)
 	}
 
-	project.EnsureGitignore(projectRoot)
-	h.store.LogAudit("materialize", "mcp", projectRoot, varNames)
+	ignoreFiles, ignoreWarnings, ignoreErr := project.EnsureIgnoreFiles(projectRoot, filename)
+	if ignoreErr != nil {
+		ignoreWarnings = append(ignoreWarnings, fmt.Sprintf("ignore files: %v", ignoreErr))
+	}
+
+	permErr := secure.SetRestrictiveFilePermissions(outPath)
+	if permErr != nil {
+		if runtime.GOOS == "windows" {
+			ignoreWarnings = append(ignoreWarnings, fmt.Sprintf("permissions: %v", permErr))
+		} else {
+			return textErr(fmt.Sprintf("set permissions: %v", permErr))
+		}
+	}
+
+	h.store.LogAudit("materialize", h.clientLabel(), projectRoot, varNames)
 
 	var redacted []string
 	for _, name := range varNames {
@@ -299,11 +332,14 @@ func (h *handler) envMaterialize(_ context.Context, projectRoot, filename string
 	}
 
 	return marshalText(map[string]interface{}{
-		"file":      outPath,
-		"count":     len(varNames),
-		"preview":   redacted,
-		"gitignore": true,
-		"message":   fmt.Sprintf("Wrote %d variables to %s (values redacted in this response)", len(varNames), filename),
+		"file":                 outPath,
+		"count":                len(varNames),
+		"preview":              redacted,
+		"ignore_files":         ignoreFiles,
+		"warnings":             ignoreWarnings,
+		"permissions_restricted": permErr == nil,
+		"gitignore":            contains(ignoreFiles, ".gitignore"),
+		"message":              fmt.Sprintf("Wrote %d variables to %s (values redacted in this response)", len(varNames), filename),
 	})
 }
 
@@ -320,6 +356,13 @@ func (h *handler) envInject(_ context.Context, projectRoot, command string) (*mc
 	}
 
 	if _, _, err := project.LoadConfigFromDir(projectRoot); err != nil {
+		return textErr(err.Error())
+	}
+
+	if err := h.requirePolicy(projectRoot, "env_inject"); err != nil {
+		return textErr(err.Error())
+	}
+	if err := h.requireUnlocked(); err != nil {
 		return textErr(err.Error())
 	}
 
@@ -340,6 +383,37 @@ func findEnvForSecret(envMap map[string]string, secretName string) (string, bool
 		}
 	}
 	return "", false
+}
+
+func contains(list []string, value string) bool {
+	for _, v := range list {
+		if v == value {
+			return true
+		}
+	}
+	return false
+}
+
+func (h *handler) clientLabel() string {
+	if h.clientID == "" {
+		return "mcp"
+	}
+	return h.clientID
+}
+
+func (h *handler) requireUnlocked() error {
+	return h.store.RequireUnlocked()
+}
+
+func (h *handler) requirePolicy(projectRoot, operation string) error {
+	allowed, err := h.store.IsPolicyAllowed(h.clientLabel(), projectRoot, operation)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return fmt.Errorf("policy denied %s for client %q (run 'vibekey policy allow %s --project %s --op %s')", operation, h.clientLabel(), h.clientLabel(), projectRoot, operation)
+	}
+	return nil
 }
 
 func marshalText(v interface{}) (*mcp.CallToolResult, any, error) {

@@ -35,7 +35,7 @@ var initCmd = &cobra.Command{
 			return err
 		}
 
-		store, err := vault.OpenStore()
+	store, err := openStore()
 		if err != nil {
 			return err
 		}

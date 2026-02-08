@@ -30,7 +30,7 @@ var profileCreateCmd = &cobra.Command{
 	Short: "Create a new profile",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -56,7 +56,7 @@ var profileAddCmd = &cobra.Command{
 		secretName := args[1]
 		envVar, _ := cmd.Flags().GetString("env")
 
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -75,7 +75,7 @@ var profileRemoveEntryCmd = &cobra.Command{
 	Short: "Remove a secret from a profile",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ var profileListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List all profiles",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -128,7 +128,7 @@ var profileShowCmd = &cobra.Command{
 	Short: "Show profile details",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -162,7 +162,7 @@ var profileDeleteCmd = &cobra.Command{
 	Short: "Delete a profile (does not delete the secrets themselves)",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}

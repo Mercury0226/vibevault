@@ -16,11 +16,16 @@ This writes the MCP configuration to `~/.cursor/mcp.json` (global, all projects)
   "mcpServers": {
     "vibekey": {
       "command": "/path/to/vibekey",
-      "args": ["mcp-server"]
+      "args": ["mcp-server", "--client", "cursor", "--token-env", "VIBEKEY_MCP_TOKEN"],
+      "env": {
+        "VIBEKEY_MCP_TOKEN": "<generated-token>"
+      }
     }
   }
 }
 ```
+
+> Note: `vibekey install cursor` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
 
 ## Manual Setup
 
@@ -29,7 +34,7 @@ If you prefer to configure manually:
 1. Open Cursor Settings (Ctrl+Shift+J)
 2. Navigate to **MCP** section
 3. Click **Add new global MCP server**
-4. Enter the configuration above (replace `/path/to/vibekey` with the actual binary path)
+4. Enter the configuration above (replace `/path/to/vibekey` with the actual binary path). If you edit manually, make sure the token values match your local install.
 
 ## Config File Location
 

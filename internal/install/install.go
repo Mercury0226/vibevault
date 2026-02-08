@@ -1,13 +1,18 @@
 package install
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 
+	"github.com/Mercury0226/vibekey/internal/secure"
+	"github.com/Mercury0226/vibekey/internal/vault"
 	"gopkg.in/yaml.v3"
 )
 
@@ -24,6 +29,7 @@ type ClientInfo struct {
 type MCPServerConfig struct {
 	Command string   `json:"command"`
 	Args    []string `json:"args"`
+	Env     map[string]string `json:"env,omitempty"`
 }
 
 // GetVibeKeyBinary returns the absolute path of the vibekey binary.
@@ -158,13 +164,33 @@ func Install(clientID string, dryRun bool) (*InstallResult, error) {
 		ConfigPath: client.ConfigPath,
 	}
 
+	token, err := generateToken()
+	if err != nil {
+		return nil, err
+	}
+
+	if !dryRun {
+		store, err := vault.OpenStore()
+		if err != nil {
+			return nil, err
+		}
+		defer store.Close()
+
+		if err := store.UpsertMcpClient(client.ID, vault.HashToken(token)); err != nil {
+			return nil, err
+		}
+	}
+
+	useEnv := client.Format != "json-settings"
+	serverEntry := buildMcpServerConfig(vibekeyBin, client.ID, token, useEnv)
+
 	switch client.Format {
 	case "json-mcpServers":
-		return installJSONMcpServers(client, vibekeyBin, dryRun, result)
+		return installJSONMcpServers(client, serverEntry, dryRun, result)
 	case "json-settings":
-		return installZedSettings(client, vibekeyBin, dryRun, result)
+		return installZedSettings(client, serverEntry, dryRun, result)
 	case "yaml":
-		return installContinueYAML(client, vibekeyBin, dryRun, result)
+		return installContinueYAML(client, serverEntry, dryRun, result)
 	default:
 		return nil, fmt.Errorf("unsupported config format: %s", client.Format)
 	}
@@ -173,9 +199,8 @@ func Install(clientID string, dryRun bool) (*InstallResult, error) {
 // --- testable path-override variants ---
 
 // InstallJSONAt is the core JSON installer, testable with an explicit path.
-func InstallJSONAt(configPath, vibekeyBin string, dryRun bool) (*InstallResult, string, error) {
+func InstallJSONAt(configPath string, serverEntry MCPServerConfig, dryRun bool) (*InstallResult, string, error) {
 	result := &InstallResult{ConfigPath: configPath}
-	serverEntry := MCPServerConfig{Command: vibekeyBin, Args: []string{"mcp-server"}}
 
 	var config map[string]interface{}
 	data, err := os.ReadFile(configPath)
@@ -208,8 +233,11 @@ func InstallJSONAt(configPath, vibekeyBin string, dryRun bool) (*InstallResult, 
 	if err := os.MkdirAll(filepath.Dir(configPath), 0755); err != nil {
 		return nil, "", fmt.Errorf("create config dir: %w", err)
 	}
-	if err := os.WriteFile(configPath, output, 0644); err != nil {
+	if err := os.WriteFile(configPath, output, 0600); err != nil {
 		return nil, "", fmt.Errorf("write config: %w", err)
+	}
+	if err := tightenPermissions(configPath); err != nil {
+		return nil, "", fmt.Errorf("set permissions: %w", err)
 	}
 	return result, string(output), nil
 }
@@ -217,7 +245,7 @@ func InstallJSONAt(configPath, vibekeyBin string, dryRun bool) (*InstallResult, 
 // InstallContinueYAMLAt is the core Continue YAML installer, testable with an explicit path.
 // It properly parses the existing config.yaml, upserts the vibekey entry in the
 // mcpServers list (avoiding duplicate keys), and writes the result back.
-func InstallContinueYAMLAt(configPath, vibekeyBin string, dryRun bool) (*InstallResult, string, error) {
+func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRun bool) (*InstallResult, string, error) {
 	result := &InstallResult{ConfigPath: configPath}
 
 	// Read or initialize
@@ -276,12 +304,27 @@ func InstallContinueYAMLAt(configPath, vibekeyBin string, dryRun bool) (*Install
 		{Kind: yaml.ScalarNode, Value: "name"},
 		{Kind: yaml.ScalarNode, Value: "vibekey"},
 		{Kind: yaml.ScalarNode, Value: "command"},
-		{Kind: yaml.ScalarNode, Value: vibekeyBin},
+		{Kind: yaml.ScalarNode, Value: serverEntry.Command},
 		{Kind: yaml.ScalarNode, Value: "args"},
 		{Kind: yaml.SequenceNode, Content: []*yaml.Node{
 			{Kind: yaml.ScalarNode, Value: "mcp-server"},
 		}},
 	}}
+	if len(serverEntry.Args) > 0 {
+		vibekeyEntry.Content[9].Content = nil
+		for _, arg := range serverEntry.Args {
+			vibekeyEntry.Content[9].Content = append(vibekeyEntry.Content[9].Content, &yaml.Node{
+				Kind:  yaml.ScalarNode,
+				Value: arg,
+			})
+		}
+	}
+	if len(serverEntry.Env) > 0 {
+		vibekeyEntry.Content = append(vibekeyEntry.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Value: "env"},
+			mapToYAMLNode(serverEntry.Env),
+		)
+	}
 	filtered = append(filtered, vibekeyEntry)
 	mcpServersNode.Content = filtered
 
@@ -302,16 +345,19 @@ func InstallContinueYAMLAt(configPath, vibekeyBin string, dryRun bool) (*Install
 	if err := os.MkdirAll(filepath.Dir(configPath), 0755); err != nil {
 		return nil, "", fmt.Errorf("create config dir: %w", err)
 	}
-	if err := os.WriteFile(configPath, out, 0644); err != nil {
+	if err := os.WriteFile(configPath, out, 0600); err != nil {
 		return nil, "", fmt.Errorf("write config: %w", err)
+	}
+	if err := tightenPermissions(configPath); err != nil {
+		return nil, "", fmt.Errorf("set permissions: %w", err)
 	}
 	return result, string(out), nil
 }
 
 // --- wrappers that delegate to the testable core ---
 
-func installJSONMcpServers(client *ClientInfo, vibekeyBin string, dryRun bool, result *InstallResult) (*InstallResult, error) {
-	r, _, err := InstallJSONAt(client.ConfigPath, vibekeyBin, dryRun)
+func installJSONMcpServers(client *ClientInfo, serverEntry MCPServerConfig, dryRun bool, result *InstallResult) (*InstallResult, error) {
+	r, _, err := InstallJSONAt(client.ConfigPath, serverEntry, dryRun)
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +365,7 @@ func installJSONMcpServers(client *ClientInfo, vibekeyBin string, dryRun bool, r
 	return r, nil
 }
 
-func installZedSettings(client *ClientInfo, vibekeyBin string, dryRun bool, result *InstallResult) (*InstallResult, error) {
+func installZedSettings(client *ClientInfo, serverEntry MCPServerConfig, dryRun bool, result *InstallResult) (*InstallResult, error) {
 	res := &InstallResult{Client: client.Name, ConfigPath: client.ConfigPath}
 
 	var config map[string]interface{}
@@ -338,7 +384,7 @@ func installZedSettings(client *ClientInfo, vibekeyBin string, dryRun bool, resu
 		contextServers = make(map[string]interface{})
 	}
 	contextServers["vibekey"] = map[string]interface{}{
-		"command":  map[string]interface{}{"path": vibekeyBin, "args": []string{"mcp-server"}},
+		"command":  map[string]interface{}{"path": serverEntry.Command, "args": serverEntry.Args},
 		"settings": map[string]interface{}{},
 	}
 	config["context_servers"] = contextServers
@@ -356,17 +402,71 @@ func installZedSettings(client *ClientInfo, vibekeyBin string, dryRun bool, resu
 	if err := os.MkdirAll(filepath.Dir(client.ConfigPath), 0755); err != nil {
 		return nil, fmt.Errorf("create config dir: %w", err)
 	}
-	if err := os.WriteFile(client.ConfigPath, output, 0644); err != nil {
+	if err := os.WriteFile(client.ConfigPath, output, 0600); err != nil {
 		return nil, fmt.Errorf("write config: %w", err)
+	}
+	if err := tightenPermissions(client.ConfigPath); err != nil {
+		return nil, fmt.Errorf("set permissions: %w", err)
 	}
 	return res, nil
 }
 
-func installContinueYAML(client *ClientInfo, vibekeyBin string, dryRun bool, result *InstallResult) (*InstallResult, error) {
-	r, _, err := InstallContinueYAMLAt(client.ConfigPath, vibekeyBin, dryRun)
+func installContinueYAML(client *ClientInfo, serverEntry MCPServerConfig, dryRun bool, result *InstallResult) (*InstallResult, error) {
+	r, _, err := InstallContinueYAMLAt(client.ConfigPath, serverEntry, dryRun)
 	if err != nil {
 		return nil, err
 	}
 	r.Client = client.Name
 	return r, nil
+}
+
+func buildMcpServerConfig(vibekeyBin, clientID, token string, useEnv bool) MCPServerConfig {
+	args := []string{"mcp-server", "--client", clientID}
+	env := map[string]string{}
+	if useEnv {
+		envVar := "VIBEKEY_MCP_TOKEN"
+		args = append(args, "--token-env", envVar)
+		env[envVar] = token
+	} else {
+		args = append(args, "--token", token)
+	}
+	return MCPServerConfig{
+		Command: vibekeyBin,
+		Args:    args,
+		Env:     env,
+	}
+}
+
+func generateToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("generate token: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(b), nil
+}
+
+func mapToYAMLNode(m map[string]string) *yaml.Node {
+	node := &yaml.Node{Kind: yaml.MappingNode}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		node.Content = append(node.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Value: k},
+			&yaml.Node{Kind: yaml.ScalarNode, Value: m[k]},
+		)
+	}
+	return node
+}
+
+func tightenPermissions(path string) error {
+	if err := secure.SetRestrictiveFilePermissions(path); err != nil {
+		if runtime.GOOS == "windows" {
+			return nil
+		}
+		return err
+	}
+	return nil
 }

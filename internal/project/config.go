@@ -91,39 +91,16 @@ func WriteConfig(dir string, cfg *Config) (string, error) {
 	return path, nil
 }
 
-// EnsureGitignore adds .env.local to .gitignore if not already present.
-func EnsureGitignore(dir string) error {
+// EnsureGitignore adds the given entry to .gitignore if not already present.
+func EnsureGitignore(dir, entry string) error {
+	if entry == "" {
+		entry = ".env.local"
+	}
 	gitignorePath := filepath.Join(dir, ".gitignore")
-	entry := ".env.local"
-
-	// Read existing content
-	content, err := os.ReadFile(gitignorePath)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("read .gitignore: %w", err)
-	}
-
-	// Check if already present
-	lines := string(content)
-	for _, line := range splitLines(lines) {
-		if line == entry {
-			return nil // already there
-		}
-	}
-
-	// Append
-	f, err := os.OpenFile(gitignorePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	_, err := ensureIgnoreFile(gitignorePath, []string{entry})
 	if err != nil {
-		return fmt.Errorf("open .gitignore: %w", err)
+		return fmt.Errorf("update .gitignore: %w", err)
 	}
-	defer f.Close()
-
-	// Add newline if file doesn't end with one
-	if len(content) > 0 && content[len(content)-1] != '\n' {
-		fmt.Fprintln(f)
-	}
-
-	fmt.Fprintln(f, "# Added by vibekey")
-	fmt.Fprintln(f, entry)
 	return nil
 }
 

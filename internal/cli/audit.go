@@ -4,12 +4,12 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
-	"github.com/Mercury0226/vibekey/internal/vault"
 )
 
 func init() {
 	rootCmd.AddCommand(auditCmd)
 	auditCmd.Flags().Int("tail", 20, "Number of recent entries to show")
+	auditCmd.AddCommand(auditVerifyCmd)
 }
 
 var auditCmd = &cobra.Command{
@@ -18,7 +18,7 @@ var auditCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		tail, _ := cmd.Flags().GetInt("tail")
 
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -47,6 +47,29 @@ var auditCmd = &cobra.Command{
 			)
 		}
 		fmt.Printf("\nShowing %d most recent entries. Variables accessed per entry are logged but not shown here.\n", len(entries))
+		return nil
+	},
+}
+
+var auditVerifyCmd = &cobra.Command{
+	Use:   "verify",
+	Short: "Verify audit log integrity (HMAC chain)",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		store, err := openStore()
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+
+		ok, badIDs, err := store.VerifyAuditChain()
+		if err != nil {
+			return err
+		}
+		if ok {
+			fmt.Println("Audit log integrity verified.")
+			return nil
+		}
+		fmt.Printf("Audit log integrity FAILED for entry IDs: %v\n", badIDs)
 		return nil
 	},
 }

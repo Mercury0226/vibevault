@@ -12,7 +12,8 @@ func TestInstallJSONAt_NewFile(t *testing.T) {
 	dir := t.TempDir()
 	configPath := filepath.Join(dir, "mcp.json")
 
-	result, content, err := InstallJSONAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	result, content, err := InstallJSONAt(configPath, entry, false)
 	if err != nil {
 		t.Fatalf("InstallJSONAt: %v", err)
 	}
@@ -55,7 +56,8 @@ func TestInstallJSONAt_MergeExisting(t *testing.T) {
 }`
 	os.WriteFile(configPath, []byte(existing), 0644)
 
-	result, content, err := InstallJSONAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	result, content, err := InstallJSONAt(configPath, entry, false)
 	if err != nil {
 		t.Fatalf("InstallJSONAt: %v", err)
 	}
@@ -81,7 +83,8 @@ func TestInstallJSONAt_RejectsInvalidJSON(t *testing.T) {
 
 	os.WriteFile(configPath, []byte("not valid json{{{"), 0644)
 
-	_, _, err := InstallJSONAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	_, _, err := InstallJSONAt(configPath, entry, false)
 	if err == nil {
 		t.Fatal("expected error for invalid JSON")
 	}
@@ -94,7 +97,8 @@ func TestInstallContinueYAMLAt_NewFile(t *testing.T) {
 	dir := t.TempDir()
 	configPath := filepath.Join(dir, "config.yaml")
 
-	result, content, err := InstallContinueYAMLAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	result, content, err := InstallContinueYAMLAt(configPath, entry, false)
 	if err != nil {
 		t.Fatalf("InstallContinueYAMLAt: %v", err)
 	}
@@ -125,7 +129,8 @@ mcpServers:
 `
 	os.WriteFile(configPath, []byte(existing), 0644)
 
-	_, content, err := InstallContinueYAMLAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	_, content, err := InstallContinueYAMLAt(configPath, entry, false)
 	if err != nil {
 		t.Fatalf("InstallContinueYAMLAt: %v", err)
 	}
@@ -144,9 +149,11 @@ func TestInstallContinueYAMLAt_UpsertDedup(t *testing.T) {
 	configPath := filepath.Join(dir, "config.yaml")
 
 	// First install
-	InstallContinueYAMLAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	InstallContinueYAMLAt(configPath, entry, false)
 	// Second install (should not duplicate)
-	_, content, err := InstallContinueYAMLAt(configPath, "/new/path/vibekey", false)
+	entry = MCPServerConfig{Command: "/new/path/vibekey", Args: []string{"mcp-server"}}
+	_, content, err := InstallContinueYAMLAt(configPath, entry, false)
 	if err != nil {
 		t.Fatalf("InstallContinueYAMLAt: %v", err)
 	}
@@ -168,7 +175,8 @@ func TestInstallContinueYAMLAt_RejectsInvalidYAML(t *testing.T) {
 
 	os.WriteFile(configPath, []byte(":\n  :\n    - [invalid"), 0644)
 
-	_, _, err := InstallContinueYAMLAt(configPath, "/usr/bin/vibekey", false)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	_, _, err := InstallContinueYAMLAt(configPath, entry, false)
 	if err == nil {
 		t.Fatal("expected error for invalid YAML")
 	}
@@ -181,7 +189,8 @@ func TestInstallJSONAt_DryRun(t *testing.T) {
 	dir := t.TempDir()
 	configPath := filepath.Join(dir, "mcp.json")
 
-	result, _, err := InstallJSONAt(configPath, "/usr/bin/vibekey", true)
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server"}}
+	result, _, err := InstallJSONAt(configPath, entry, true)
 	if err != nil {
 		t.Fatalf("InstallJSONAt dry run: %v", err)
 	}

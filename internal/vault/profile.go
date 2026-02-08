@@ -160,13 +160,17 @@ func (s *Store) ResolveEnvValues(profileNames []string) (map[string]string, erro
 		return nil, err
 	}
 
+	if err := s.RequireUnlocked(); err != nil {
+		return nil, err
+	}
+
 	result := make(map[string]string, len(envMap))
 	for envVar, secretName := range envMap {
-		sec, err := s.GetSecret(secretName)
+		val, err := s.GetSecretValue(secretName)
 		if err != nil {
 			return nil, fmt.Errorf("resolve %s (%s): %w", envVar, secretName, err)
 		}
-		result[envVar] = sec.Value
+		result[envVar] = val
 	}
 	return result, nil
 }

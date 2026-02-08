@@ -148,21 +148,24 @@ For tools without MCP support, use `vibekey run` or `vibekey materialize` as uni
 | `vibekey profile list` | List all profiles |
 | `vibekey profile show <name>` | Show profile details (env mappings, no values) |
 | `vibekey link --profiles p1,p2` | Link profiles to current project |
-| `vibekey run -- <cmd>` | Run command with secrets injected as env vars |
-| `vibekey materialize [--dotenv .env.local]` | Write secrets to file (auto-gitignore) |
-| `vibekey unlock [--ttl 1h]` | Enable reveal for a limited time |
+| `vibekey run -- <cmd>` | Run command with secrets injected as env vars (requires unlock) |
+| `vibekey materialize [--dotenv .env.local]` | Write secrets to file (auto-ignore + restrictive permissions; requires unlock) |
+| `vibekey unlock [--ttl 1h]` | Enable sensitive ops (run/materialize/MCP) for a limited time |
 | `vibekey install <client>` | Configure MCP server in an AI coding tool |
+| `vibekey policy allow|deny|list` | Manage MCP client/project policy rules |
 | `vibekey audit [--tail 20]` | View recent secret access log |
+| `vibekey audit verify` | Verify audit log integrity (HMAC chain) |
 | `vibekey mcp-server` | Start MCP server (called by AI tools, not you) |
 
 ## Security
 
 - **Encryption**: AES-256-GCM with master key stored in OS keyring.
 - **No plaintext by default**: MCP tools never return secret values. `vibekey run` injects into child process env only.
-- **Unlock with TTL**: `vibekey unlock --ttl 1h` creates a time-limited session for sensitive operations.
+- **Unlock with TTL**: `vibekey unlock --ttl 1h` gates run/materialize/MCP sensitive tools.
 - **Minimum exposure**: Each project only sees the secrets declared in its `vibekey.toml`.
-- **Audit trail**: Every inject/materialize is logged with timestamp, client, project, and variable names (never values).
-- **Git safety**: `vibekey materialize` auto-appends to `.gitignore`.
+- **Per-client MCP auth + policy**: MCP clients get unique tokens (stored as hashes) and need explicit per-project approval for sensitive tools.
+- **Audit trail**: Every inject/materialize is logged with timestamp, client, project, and variable names (never values); integrity can be verified.
+- **Git + AI safety**: `vibekey materialize` updates `.gitignore`, AI ignore files, and sets restrictive file permissions.
 
 ## Project Configuration (`vibekey.toml`)
 

@@ -18,6 +18,12 @@ mcpServers:
     command: "/path/to/vibekey"
     args:
       - mcp-server
+      - --client
+      - continue
+      - --token-env
+      - VIBEKEY_MCP_TOKEN
+    env:
+      VIBEKEY_MCP_TOKEN: "<generated-token>"
 ```
 
 ## Manual Setup
@@ -30,9 +36,15 @@ mcpServers:
     command: "/path/to/vibekey"
     args:
       - mcp-server
+      - --client
+      - continue
+      - --token-env
+      - VIBEKEY_MCP_TOKEN
+    env:
+      VIBEKEY_MCP_TOKEN: "<generated-token>"
 ```
 
-Replace `/path/to/vibekey` with the actual binary path.
+Replace `/path/to/vibekey` with the actual binary path. If you edit manually, make sure the token values match your local install.
 
 ## Config File Location
 

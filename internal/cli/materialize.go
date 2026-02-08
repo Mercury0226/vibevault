@@ -4,11 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
-	"github.com/spf13/cobra"
 	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibekey/internal/secure"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -33,7 +34,7 @@ var materializeCmd = &cobra.Command{
 			return err
 		}
 
-		store, err := vault.OpenStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}
@@ -61,16 +62,16 @@ var materializeCmd = &cobra.Command{
 
 		if cfg.ExtraSecrets != nil {
 			for secretName, envVar := range cfg.ExtraSecrets {
-				sec, err := store.GetSecret(secretName)
+				val, err := store.GetSecretValue(secretName)
 				if err != nil {
 					return fmt.Errorf("extra secret %s: %w", secretName, err)
 				}
-				envValues[envVar] = sec.Value
+				envValues[envVar] = val
 			}
 		}
 
 		outPath := filepath.Join(dir, dotenv)
-		f, err := os.Create(outPath)
+		f, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 		if err != nil {
 			return fmt.Errorf("create %s: %w", outPath, err)
 		}
@@ -85,15 +86,29 @@ var materializeCmd = &cobra.Command{
 			varNames = append(varNames, envVar)
 		}
 
-		if err := project.EnsureGitignore(dir); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not update .gitignore: %v\n", err)
+		written, warnings, err := project.EnsureIgnoreFiles(dir, dotenv)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Warning: could not update ignore files: %v\n", err)
+		}
+		for _, w := range warnings {
+			fmt.Fprintf(os.Stderr, "Warning: %s\n", w)
+		}
+		if len(written) > 0 {
+			fmt.Printf("Ignore files updated: %s\n", strings.Join(written, ", "))
+		}
+
+		if err := secure.SetRestrictiveFilePermissions(outPath); err != nil {
+			if runtime.GOOS == "windows" {
+				fmt.Fprintf(os.Stderr, "Warning: could not tighten permissions: %v\n", err)
+			} else {
+				return fmt.Errorf("set permissions: %w", err)
+			}
 		}
 
 		store.LogAudit("materialize", "cli", dir, varNames)
 
 		fmt.Printf("Wrote %d variables to %s\n", len(varNames), dotenv)
 		fmt.Printf("Variables: %s\n", strings.Join(varNames, ", "))
-		fmt.Println("(.gitignore updated)")
 		return nil
 	},
 }

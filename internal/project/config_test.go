@@ -82,7 +82,7 @@ func TestEnsureGitignore(t *testing.T) {
 	dir := t.TempDir()
 
 	// First call: creates .gitignore
-	if err := EnsureGitignore(dir); err != nil {
+	if err := EnsureGitignore(dir, ".env.local"); err != nil {
 		t.Fatalf("EnsureGitignore: %v", err)
 	}
 
@@ -92,7 +92,7 @@ func TestEnsureGitignore(t *testing.T) {
 	}
 
 	// Second call: should not duplicate
-	if err := EnsureGitignore(dir); err != nil {
+	if err := EnsureGitignore(dir, ".env.local"); err != nil {
 		t.Fatalf("EnsureGitignore (2nd): %v", err)
 	}
 
@@ -100,5 +100,42 @@ func TestEnsureGitignore(t *testing.T) {
 	count := strings.Count(string(data), ".env.local")
 	if count != 1 {
 		t.Fatalf("expected 1 occurrence, got %d", count)
+	}
+}
+
+func TestEnsureIgnoreFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	written, warnings, err := EnsureIgnoreFiles(dir, ".env.local")
+	if err != nil {
+		t.Fatalf("EnsureIgnoreFiles: %v", err)
+	}
+	if len(warnings) != 0 {
+		t.Fatalf("unexpected warnings: %v", warnings)
+	}
+
+	checkContains := func(path, want string) {
+		data, readErr := os.ReadFile(filepath.Join(dir, path))
+		if readErr != nil {
+			t.Fatalf("read %s: %v", path, readErr)
+		}
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("expected %s to contain %q", path, want)
+		}
+	}
+
+	checkContains(".gitignore", ".env.local")
+	checkContains(".cursorignore", ".env.local")
+	checkContains(".cursorignore", ".env*")
+	checkContains(".clineignore", ".env.local")
+	checkContains(".clineignore", ".env*")
+	checkContains(".codeiumignore", ".env.local")
+	checkContains(".codeiumignore", ".env*")
+
+	// Ensure .git/info/exclude wasn't written when .git is missing.
+	for _, path := range written {
+		if path == filepath.Join(".git", "info", "exclude") {
+			t.Fatal("expected no .git/info/exclude without .git directory")
+		}
 	}
 }

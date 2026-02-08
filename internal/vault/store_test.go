@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func setupTestStore(t *testing.T) (*Store, func()) {
@@ -27,6 +28,10 @@ func setupTestStore(t *testing.T) (*Store, func()) {
 func TestSecretCRUD(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
+
+	if err := store.CreateUnlockSession(time.Hour); err != nil {
+		t.Fatalf("CreateUnlockSession: %v", err)
+	}
 
 	// Set
 	if err := store.SetSecret("openai.api_key", "sk-test123", "service:openai"); err != nil {
@@ -134,6 +139,9 @@ func TestProfileCRUD(t *testing.T) {
 	}
 
 	// Resolve env values
+	if err := store.CreateUnlockSession(time.Hour); err != nil {
+		t.Fatalf("CreateUnlockSession: %v", err)
+	}
 	envValues, err := store.ResolveEnvValues([]string{"fullstack"})
 	if err != nil {
 		t.Fatalf("ResolveEnvValues: %v", err)

@@ -53,9 +53,10 @@ When contributing code that touches secrets:
 
 1. **Never** log, print, or return secret values in MCP responses
 2. **Always** use `vault.ReadSecretFromTerminal` for interactive input
-3. **Always** call `project.EnsureGitignore` when writing files with secrets
-4. **Always** call `store.LogAudit` when accessing secret values
-5. **Test** that no command output contains actual secret values
+3. **Always** call `project.EnsureIgnoreFiles` when writing files with secrets
+4. **Always** set restrictive permissions for secret files
+5. **Always** call `store.LogAudit` when accessing secret values
+6. **Test** that no command output contains actual secret values
 
 ## Pull Request Process
 

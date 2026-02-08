@@ -137,12 +137,31 @@ func (s *Store) migrate() error {
 			expires_at DATETIME NOT NULL,
 			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 		)`,
+		`CREATE TABLE IF NOT EXISTS mcp_clients (
+			client_id    TEXT PRIMARY KEY,
+			token_hash   TEXT NOT NULL,
+			created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+			last_used_at DATETIME,
+			revoked_at   DATETIME
+		)`,
+		`CREATE TABLE IF NOT EXISTS policy_rules (
+			id           INTEGER PRIMARY KEY AUTOINCREMENT,
+			client_id    TEXT NOT NULL,
+			project_root TEXT NOT NULL,
+			operation    TEXT NOT NULL,
+			allowed      INTEGER NOT NULL DEFAULT 1,
+			created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE (client_id, project_root, operation)
+		)`,
 	}
 
 	for _, m := range migrations {
 		if _, err := s.db.Exec(m); err != nil {
 			return fmt.Errorf("migration: %w", err)
 		}
+	}
+	if err := s.ensureAuditHashColumns(); err != nil {
+		return err
 	}
 	return nil
 }
@@ -170,6 +189,33 @@ func (s *Store) SetSecret(name, plaintext, tags string) error {
 
 // GetSecret retrieves and decrypts a secret by name.
 func (s *Store) GetSecret(name string) (*Secret, error) {
+	return s.GetSecretDecrypted(name)
+}
+
+// GetSecretMetadata retrieves secret metadata without decrypting the value.
+func (s *Store) GetSecretMetadata(name string) (*Secret, error) {
+	var sec Secret
+	var usedAt sql.NullTime
+
+	err := s.db.QueryRow(`SELECT name, tags, created_at, updated_at, used_at FROM secrets WHERE name = ?`, name).
+		Scan(&sec.Name, &sec.Tags, &sec.CreatedAt, &sec.UpdatedAt, &usedAt)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("secret %q not found", name)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("query secret: %w", err)
+	}
+	if usedAt.Valid {
+		sec.UsedAt = usedAt.Time
+	}
+	return &sec, nil
+}
+
+// GetSecretDecrypted retrieves and decrypts a secret by name.
+func (s *Store) GetSecretDecrypted(name string) (*Secret, error) {
+	if err := s.RequireUnlocked(); err != nil {
+		return nil, err
+	}
 	var sec Secret
 	var encrypted string
 	var usedAt sql.NullTime
@@ -196,6 +242,15 @@ func (s *Store) GetSecret(name string) (*Secret, error) {
 	s.db.Exec(`UPDATE secrets SET used_at = CURRENT_TIMESTAMP WHERE name = ?`, name)
 
 	return &sec, nil
+}
+
+// GetSecretValue returns only the decrypted secret value.
+func (s *Store) GetSecretValue(name string) (string, error) {
+	sec, err := s.GetSecretDecrypted(name)
+	if err != nil {
+		return "", err
+	}
+	return sec.Value, nil
 }
 
 // ListSecrets returns metadata for all stored secrets.
