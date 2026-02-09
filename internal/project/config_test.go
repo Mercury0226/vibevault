@@ -54,11 +54,15 @@ func TestWriteAndLoadConfig(t *testing.T) {
 func TestFindConfig(t *testing.T) {
 	dir := t.TempDir()
 	subDir := filepath.Join(dir, "src", "app")
-	os.MkdirAll(subDir, 0755)
+	if err := os.MkdirAll(subDir, 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
 
 	// Write config at root
 	cfg := &Config{VibeKey: VibeKeySection{Profiles: []string{"test"}}}
-	WriteConfig(dir, cfg)
+	if _, err := WriteConfig(dir, cfg); err != nil {
+		t.Fatalf("WriteConfig: %v", err)
+	}
 
 	// Find from subdirectory
 	found, err := FindConfig(subDir)

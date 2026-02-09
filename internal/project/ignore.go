@@ -87,7 +87,7 @@ func uniqueIgnorePatterns(entry string) []string {
 	return out
 }
 
-func ensureIgnoreFile(path string, entries []string) (bool, error) {
+func ensureIgnoreFile(path string, entries []string) (updated bool, err error) {
 	content, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, err
@@ -113,14 +113,31 @@ func ensureIgnoreFile(path string, entries []string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("close %s: %w", path, cerr)
+		}
+	}()
+
+	writeLn := func(args ...any) error {
+		if _, werr := fmt.Fprintln(f, args...); werr != nil {
+			return fmt.Errorf("write %s: %w", path, werr)
+		}
+		return nil
+	}
 
 	if len(content) > 0 && content[len(content)-1] != '\n' {
-		fmt.Fprintln(f)
+		if err := writeLn(); err != nil {
+			return false, err
+		}
 	}
-	fmt.Fprintln(f, "# Added by vibevault")
+	if err := writeLn("# Added by vibevault"); err != nil {
+		return false, err
+	}
 	for _, entry := range missing {
-		fmt.Fprintln(f, entry)
+		if err := writeLn(entry); err != nil {
+			return false, err
+		}
 	}
 	return true, nil
 }

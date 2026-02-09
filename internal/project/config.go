@@ -103,7 +103,7 @@ func LoadConfigFromDir(dir string) (*Config, string, error) {
 }
 
 // WriteConfig writes a vibevault.toml to the given directory.
-func WriteConfig(dir string, cfg *Config) (string, error) {
+func WriteConfig(dir string, cfg *Config) (path string, err error) {
 	if strings.TrimSpace(dir) == "" {
 		return "", fmt.Errorf("config directory is required")
 	}
@@ -120,18 +120,37 @@ func WriteConfig(dir string, cfg *Config) (string, error) {
 	// Always ensure the canonical section is populated.
 	cfg.Normalize()
 
-	path := filepath.Join(dir, ConfigFileName)
+	path = filepath.Join(dir, ConfigFileName)
 	f, err := os.Create(path)
 	if err != nil {
 		return "", fmt.Errorf("create %s: %w", path, err)
 	}
-	defer f.Close()
+	defer func() {
+		if cerr := f.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("close %s: %w", path, cerr)
+		}
+	}()
+
+	writeLn := func(args ...any) error {
+		if _, werr := fmt.Fprintln(f, args...); werr != nil {
+			return fmt.Errorf("write %s: %w", path, werr)
+		}
+		return nil
+	}
 
 	// Write a helpful header comment
-	fmt.Fprintln(f, "# VibeVault project configuration")
-	fmt.Fprintln(f, "# This file is safe to commit -- it contains NO secret values.")
-	fmt.Fprintln(f, "# See: https://github.com/Mercury0226/vibevault")
-	fmt.Fprintln(f)
+	if err := writeLn("# VibeVault project configuration"); err != nil {
+		return "", err
+	}
+	if err := writeLn("# This file is safe to commit -- it contains NO secret values."); err != nil {
+		return "", err
+	}
+	if err := writeLn("# See: https://github.com/Mercury0226/vibevault"); err != nil {
+		return "", err
+	}
+	if err := writeLn(); err != nil {
+		return "", err
+	}
 
 	// Write only the [vibevault] section (not the legacy [vibekey] one).
 	type writeConfig struct {
