@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -72,6 +73,7 @@ jobs:
         with:
           version: v1.64.8
           install-mode: "goinstall"
+          only-new-issues: true
 
   vulncheck:
     runs-on: ubuntu-latest
