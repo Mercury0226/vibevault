@@ -21,14 +21,14 @@ type ClientInfo struct {
 	Name       string // display name
 	ID         string // command-line identifier
 	ConfigPath string // absolute path to MCP config file
-	Format     string // "json-mcpServers" or "yaml" or "json-settings"
+	Format     string // "json-mcpServers" or "yaml" or "json-settings" or "json-servers"
 	DocURL     string // documentation link
 }
 
 // MCPServerConfig is the JSON structure for a single MCP server entry.
 type MCPServerConfig struct {
-	Command string   `json:"command"`
-	Args    []string `json:"args"`
+	Command string            `json:"command"`
+	Args    []string          `json:"args"`
 	Env     map[string]string `json:"env,omitempty"`
 }
 
@@ -51,6 +51,12 @@ func SupportedClients() []ClientInfo {
 			ID:     "cursor",
 			Format: "json-mcpServers",
 			DocURL: "https://docs.cursor.com/context/model-context-protocol",
+		},
+		{
+			Name:   "VS Code (Copilot Chat)",
+			ID:     "copilot",
+			Format: "json-servers",
+			DocURL: "https://aka.ms/vscode-add-mcp",
 		},
 		{
 			Name:   "Claude Code",
@@ -110,6 +116,8 @@ func resolveConfigPath(home, clientID string) string {
 	switch clientID {
 	case "cursor":
 		return filepath.Join(home, ".cursor", "mcp.json")
+	case "copilot":
+		return filepath.Join(vscodeDir(home), "mcp.json")
 	case "claude-code":
 		return filepath.Join(home, ".claude", "mcp.json")
 	case "continue":
@@ -145,10 +153,29 @@ type InstallResult struct {
 	ConfigPath string
 	Created    bool   // true if new file created, false if updated
 	DryRun     string // non-empty if dry run
+	// TokenSource indicates how the token used for this install was chosen:
+	// "existing" (reused from config), "generated" (new), "rotated" (replaced existing).
+	TokenSource string
+	// TokenStored is true if this run stored/updated the token hash in the vault.
+	// Note: in dry-run mode this is only true if ActivateToken was requested.
+	TokenStored bool
+}
+
+// InstallOptions configures install behavior.
+type InstallOptions struct {
+	DryRun        bool
+	RotateToken   bool
+	ActivateToken bool // when DryRun=true, also store the token hash in the vault
 }
 
 // Install configures the MCP server in the given AI client.
+// It is kept for backward compatibility; prefer InstallWithOptions.
 func Install(clientID string, dryRun bool) (*InstallResult, error) {
+	return InstallWithOptions(clientID, InstallOptions{DryRun: dryRun})
+}
+
+// InstallWithOptions configures the MCP server in the given AI client.
+func InstallWithOptions(clientID string, opts InstallOptions) (*InstallResult, error) {
 	client, err := FindClient(clientID)
 	if err != nil {
 		return nil, err
@@ -159,17 +186,39 @@ func Install(clientID string, dryRun bool) (*InstallResult, error) {
 		return nil, err
 	}
 
-	result := &InstallResult{
-		Client:     client.Name,
-		ConfigPath: client.ConfigPath,
+	// Determine which MCP client token to use.
+	//  - Default: reuse token already present in the config file (safe re-run).
+	//  - --rotate-token: always generate a fresh token.
+	//  - First install (no existing token): generate a fresh token.
+	existingToken, hasExisting, _ := loadExistingToken(client)
+
+	var token, tokenSource string
+	switch {
+	case opts.RotateToken:
+		token, err = generateToken()
+		if err != nil {
+			return nil, err
+		}
+		if hasExisting {
+			tokenSource = "rotated"
+		} else {
+			tokenSource = "generated"
+		}
+	case hasExisting:
+		token = existingToken
+		tokenSource = "existing"
+	default:
+		token, err = generateToken()
+		if err != nil {
+			return nil, err
+		}
+		tokenSource = "generated"
 	}
 
-	token, err := generateToken()
-	if err != nil {
-		return nil, err
-	}
-
-	if !dryRun {
+	// Register the token hash in the vault so the MCP server can validate it.
+	// In dry-run mode we only do this when --activate-token is set.
+	tokenStored := !opts.DryRun || opts.ActivateToken
+	if tokenStored {
 		store, err := vault.OpenStore()
 		if err != nil {
 			return nil, err
@@ -184,16 +233,27 @@ func Install(clientID string, dryRun bool) (*InstallResult, error) {
 	useEnv := client.Format != "json-settings"
 	serverEntry := buildMcpServerConfig(vibekeyBin, client.ID, token, useEnv)
 
+	var res *InstallResult
+	var err2 error
+
 	switch client.Format {
 	case "json-mcpServers":
-		return installJSONMcpServers(client, serverEntry, dryRun, result)
+		res, err2 = installJSONMcpServers(client, serverEntry, opts.DryRun, &InstallResult{})
+	case "json-servers":
+		res, err2 = installVSCodeMcpJSON(client, serverEntry, opts.DryRun, &InstallResult{})
 	case "json-settings":
-		return installZedSettings(client, serverEntry, dryRun, result)
+		res, err2 = installZedSettings(client, serverEntry, opts.DryRun, &InstallResult{})
 	case "yaml":
-		return installContinueYAML(client, serverEntry, dryRun, result)
+		res, err2 = installContinueYAML(client, serverEntry, opts.DryRun, &InstallResult{})
 	default:
 		return nil, fmt.Errorf("unsupported config format: %s", client.Format)
 	}
+	if err2 != nil {
+		return nil, err2
+	}
+	res.TokenSource = tokenSource
+	res.TokenStored = tokenStored
+	return res, nil
 }
 
 // --- testable path-override variants ---
@@ -311,12 +371,19 @@ func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRu
 		}},
 	}}
 	if len(serverEntry.Args) > 0 {
-		vibekeyEntry.Content[9].Content = nil
-		for _, arg := range serverEntry.Args {
-			vibekeyEntry.Content[9].Content = append(vibekeyEntry.Content[9].Content, &yaml.Node{
-				Kind:  yaml.ScalarNode,
-				Value: arg,
-			})
+		// Find the "args" sequence node by field name instead of hard-coded index
+		for i := 0; i < len(vibekeyEntry.Content)-1; i += 2 {
+			if vibekeyEntry.Content[i].Value == "args" {
+				argsNode := vibekeyEntry.Content[i+1]
+				argsNode.Content = nil
+				for _, arg := range serverEntry.Args {
+					argsNode.Content = append(argsNode.Content, &yaml.Node{
+						Kind:  yaml.ScalarNode,
+						Value: arg,
+					})
+				}
+				break
+			}
 		}
 	}
 	if len(serverEntry.Env) > 0 {
@@ -363,6 +430,55 @@ func installJSONMcpServers(client *ClientInfo, serverEntry MCPServerConfig, dryR
 	}
 	r.Client = client.Name
 	return r, nil
+}
+
+func installVSCodeMcpJSON(client *ClientInfo, serverEntry MCPServerConfig, dryRun bool, result *InstallResult) (*InstallResult, error) {
+	res := &InstallResult{Client: client.Name, ConfigPath: client.ConfigPath}
+
+	var config map[string]interface{}
+	data, err := os.ReadFile(client.ConfigPath)
+	if err == nil {
+		if jsonErr := json.Unmarshal(data, &config); jsonErr != nil {
+			return nil, fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibekey install", client.ConfigPath, jsonErr)
+		}
+	} else {
+		config = make(map[string]interface{})
+		res.Created = true
+	}
+
+	servers, ok := config["servers"].(map[string]interface{})
+	if !ok {
+		servers = make(map[string]interface{})
+	}
+	servers["vibekey"] = map[string]interface{}{
+		"type":    "stdio",
+		"command": serverEntry.Command,
+		"args":    serverEntry.Args,
+		"env":     serverEntry.Env,
+	}
+	config["servers"] = servers
+
+	output, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshal config: %w", err)
+	}
+
+	if dryRun {
+		res.DryRun = string(output)
+		return res, nil
+	}
+
+	if err := os.MkdirAll(filepath.Dir(client.ConfigPath), 0755); err != nil {
+		return nil, fmt.Errorf("create config dir: %w", err)
+	}
+	if err := os.WriteFile(client.ConfigPath, output, 0600); err != nil {
+		return nil, fmt.Errorf("write config: %w", err)
+	}
+	if err := tightenPermissions(client.ConfigPath); err != nil {
+		return nil, fmt.Errorf("set permissions: %w", err)
+	}
+
+	return res, nil
 }
 
 func installZedSettings(client *ClientInfo, serverEntry MCPServerConfig, dryRun bool, result *InstallResult) (*InstallResult, error) {
@@ -469,4 +585,195 @@ func tightenPermissions(path string) error {
 		return err
 	}
 	return nil
+}
+
+func loadExistingToken(client *ClientInfo) (string, bool, error) {
+	if client == nil || strings.TrimSpace(client.ConfigPath) == "" {
+		return "", false, nil
+	}
+	data, err := os.ReadFile(client.ConfigPath)
+	if err != nil || len(data) == 0 {
+		return "", false, nil
+	}
+	switch client.Format {
+	case "json-mcpServers":
+		return extractTokenFromJSONServers(data, "mcpServers")
+	case "json-servers":
+		return extractTokenFromJSONServers(data, "servers")
+	case "json-settings":
+		return extractTokenFromZedSettings(data)
+	case "yaml":
+		return extractTokenFromContinueYAML(data)
+	default:
+		return "", false, nil
+	}
+}
+
+func extractTokenFromJSONServers(data []byte, serversKey string) (string, bool, error) {
+	var root map[string]interface{}
+	if err := json.Unmarshal(data, &root); err != nil {
+		return "", false, err
+	}
+	servers, ok := root[serversKey].(map[string]interface{})
+	if !ok {
+		return "", false, nil
+	}
+	entry, ok := servers["vibekey"].(map[string]interface{})
+	if !ok {
+		return "", false, nil
+	}
+
+	args := toStringSlice(entry["args"])
+	env := toStringMap(entry["env"])
+	token := findToken(args, env)
+	if token == "" {
+		return "", false, nil
+	}
+	return token, true, nil
+}
+
+func extractTokenFromZedSettings(data []byte) (string, bool, error) {
+	var root map[string]interface{}
+	if err := json.Unmarshal(data, &root); err != nil {
+		return "", false, err
+	}
+	contextServers, ok := root["context_servers"].(map[string]interface{})
+	if !ok {
+		return "", false, nil
+	}
+	entry, ok := contextServers["vibekey"].(map[string]interface{})
+	if !ok {
+		return "", false, nil
+	}
+	cmd, ok := entry["command"].(map[string]interface{})
+	if !ok {
+		return "", false, nil
+	}
+	args := toStringSlice(cmd["args"])
+	token := findToken(args, nil)
+	if token == "" {
+		return "", false, nil
+	}
+	return token, true, nil
+}
+
+func extractTokenFromContinueYAML(data []byte) (string, bool, error) {
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return "", false, err
+	}
+	if root.Kind == 0 || len(root.Content) == 0 {
+		return "", false, nil
+	}
+	top := root.Content[0]
+	if top.Kind != yaml.MappingNode {
+		return "", false, nil
+	}
+
+	// Find mcpServers
+	var mcpServersNode *yaml.Node
+	for i := 0; i < len(top.Content)-1; i += 2 {
+		if top.Content[i].Value == "mcpServers" {
+			mcpServersNode = top.Content[i+1]
+			break
+		}
+	}
+	if mcpServersNode == nil || mcpServersNode.Kind != yaml.SequenceNode {
+		return "", false, nil
+	}
+
+	for _, item := range mcpServersNode.Content {
+		if item.Kind != yaml.MappingNode {
+			continue
+		}
+		name := ""
+		var argsNode *yaml.Node
+		var envNode *yaml.Node
+		for j := 0; j < len(item.Content)-1; j += 2 {
+			switch item.Content[j].Value {
+			case "name":
+				name = item.Content[j+1].Value
+			case "args":
+				argsNode = item.Content[j+1]
+			case "env":
+				envNode = item.Content[j+1]
+			}
+		}
+		if name != "vibekey" {
+			continue
+		}
+
+		var args []string
+		if argsNode != nil && argsNode.Kind == yaml.SequenceNode {
+			for _, n := range argsNode.Content {
+				args = append(args, n.Value)
+			}
+		}
+		env := map[string]string{}
+		if envNode != nil && envNode.Kind == yaml.MappingNode {
+			for k := 0; k < len(envNode.Content)-1; k += 2 {
+				env[envNode.Content[k].Value] = envNode.Content[k+1].Value
+			}
+		}
+
+		token := findToken(args, env)
+		if token == "" {
+			return "", false, nil
+		}
+		return token, true, nil
+	}
+	return "", false, nil
+}
+
+func findToken(args []string, env map[string]string) string {
+	tokenEnv := "VIBEKEY_MCP_TOKEN"
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--token-env" && i+1 < len(args) && strings.TrimSpace(args[i+1]) != "" {
+			tokenEnv = args[i+1]
+			break
+		}
+	}
+	if env != nil {
+		if v := strings.TrimSpace(env[tokenEnv]); v != "" {
+			return v
+		}
+		if v := strings.TrimSpace(env["VIBEKEY_MCP_TOKEN"]); v != "" {
+			return v
+		}
+	}
+
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--token" && i+1 < len(args) && strings.TrimSpace(args[i+1]) != "" {
+			return args[i+1]
+		}
+	}
+	return ""
+}
+
+func toStringSlice(v interface{}) []string {
+	raw, ok := v.([]interface{})
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(raw))
+	for _, it := range raw {
+		if s, ok := it.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func toStringMap(v interface{}) map[string]string {
+	raw, ok := v.(map[string]interface{})
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string, len(raw))
+	for k, val := range raw {
+		if s, ok := val.(string); ok {
+			out[k] = s
+		}
+	}
+	return out
 }

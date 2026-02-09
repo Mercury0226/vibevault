@@ -5,8 +5,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/spf13/cobra"
 	"github.com/Mercury0226/vibekey/internal/project"
+	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -22,15 +23,41 @@ var linkCmd = &cobra.Command{
 This file declares which profiles the project uses and is safe to commit.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		profilesFlag, _ := cmd.Flags().GetString("profiles")
-		profileNames := strings.Split(profilesFlag, ",")
-
-		for i, p := range profileNames {
-			profileNames[i] = strings.TrimSpace(p)
+		raw := strings.Split(profilesFlag, ",")
+		seen := map[string]struct{}{}
+		var profileNames []string
+		for _, p := range raw {
+			p = strings.TrimSpace(p)
+			if p == "" {
+				continue
+			}
+			if err := vault.ValidateProfileName(p); err != nil {
+				return err
+			}
+			if _, ok := seen[p]; ok {
+				return fmt.Errorf("duplicate profile name %q", p)
+			}
+			seen[p] = struct{}{}
+			profileNames = append(profileNames, p)
+		}
+		if len(profileNames) == 0 {
+			return fmt.Errorf("no valid profile names provided")
 		}
 
 		dir, err := os.Getwd()
 		if err != nil {
 			return fmt.Errorf("get cwd: %w", err)
+		}
+
+		store, err := openStore()
+		if err != nil {
+			return err
+		}
+		defer store.Close()
+		for _, p := range profileNames {
+			if _, err := store.GetProfile(p); err != nil {
+				return err
+			}
 		}
 
 		cfg := &project.Config{

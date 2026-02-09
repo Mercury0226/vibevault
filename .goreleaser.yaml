@@ -1,9 +1,13 @@
 version: 2
 
-project_name: vibekey
+before:
+  hooks:
+    - go mod tidy
+    - go vet ./...
 
 builds:
-  - main: ./cmd/vibekey
+  - id: vibekey
+    main: ./cmd/vibekey
     binary: vibekey
     env:
       - CGO_ENABLED=0
@@ -20,19 +24,80 @@ builds:
       - arm64
 
 archives:
-  - format: tar.gz
-    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+  - id: default
+    formats:
+      - tar.gz
     format_overrides:
       - goos: windows
-        format: zip
+        formats:
+          - zip
+    name_template: "vibekey_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
 
 checksum:
   name_template: "checksums.txt"
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
 
 changelog:
-  sort: asc
-  filters:
-    exclude:
-      - "^docs:"
-      - "^test:"
-      - "^ci:"
+  use: github-native
+
+release:
+  github:
+    owner: Mercury0226
+    name: vibekey
+  draft: false
+  prerelease: auto
+  name_template: "v{{.Version}}"
+  header: |
+    ## What's Changed
+
+    See the [CHANGELOG](https://github.com/Mercury0226/vibekey/blob/main/CHANGELOG.md) for full details.
+
+    ### Installation
+
+    ```bash
+    # macOS / Linux
+    curl -sSf https://raw.githubusercontent.com/Mercury0226/vibekey/main/install.sh | bash
+
+    # Windows PowerShell
+    irm https://raw.githubusercontent.com/Mercury0226/vibekey/main/install.ps1 | iex
+
+    # Homebrew
+    brew install Mercury0226/vibekey/vibekey
+
+    # Scoop
+    scoop bucket add vibekey https://github.com/Mercury0226/scoop-vibekey
+    scoop install vibekey
+    ```
+
+brews:
+  - name: vibekey
+    repository:
+      owner: Mercury0226
+      name: homebrew-vibekey
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/Mercury0226/vibekey"
+    description: "Centralized API key manager for AI coding tools"
+    license: "MIT"
+    install: |
+      bin.install "vibekey"
+    test: |
+      assert_match "vibekey", shell_output("#{bin}/vibekey version")
+    skip_upload: auto
+
+scoops:
+  - name: vibekey
+    repository:
+      owner: Mercury0226
+      name: scoop-vibekey
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}"
+    homepage: "https://github.com/Mercury0226/vibekey"
+    description: "Centralized API key manager for AI coding tools"
+    license: MIT
+    skip_upload: auto

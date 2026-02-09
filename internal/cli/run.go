@@ -15,21 +15,38 @@ func init() {
 }
 
 var runCmd = &cobra.Command{
-	Use:                "run -- <command> [args...]",
+	Use:                "run [--unlock] -- <command> [args...]",
 	Short:              "Run a command with secrets injected as environment variables",
-	Long:               "Resolves all secrets from linked profiles and injects them as env vars into the child process. No secrets are written to disk.",
+	Long:               "Resolves all secrets from linked profiles and injects them as env vars into the child process. No secrets are written to disk.\n\nUse --unlock to automatically create an unlock session if the vault is locked.",
 	DisableFlagParsing: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		cmdArgs := args
-		for i, a := range args {
+		// Manual flag parsing since DisableFlagParsing is true
+		autoUnlock := false
+		var cmdArgs []string
+		foundSep := false
+		for _, a := range args {
 			if a == "--" {
-				cmdArgs = args[i+1:]
-				break
+				foundSep = true
+				cmdArgs = nil // reset, take everything after --
+				continue
+			}
+			if foundSep {
+				cmdArgs = append(cmdArgs, a)
+			} else if a == "--unlock" {
+				autoUnlock = true
+			}
+		}
+		// If no -- separator, treat all non-flag args as command
+		if !foundSep {
+			for _, a := range args {
+				if a != "--unlock" {
+					cmdArgs = append(cmdArgs, a)
+				}
 			}
 		}
 
 		if len(cmdArgs) == 0 {
-			return fmt.Errorf("no command specified\n\nUsage: vibekey run -- <command> [args...]")
+			return fmt.Errorf("no command specified\n\nUsage: vibekey run [--unlock] -- <command> [args...]")
 		}
 
 		dir, err := os.Getwd()
@@ -48,34 +65,14 @@ var runCmd = &cobra.Command{
 		}
 		defer store.Close()
 
-		envValues, err := store.ResolveEnvValues(cfg.VibeKey.Profiles)
-		if err != nil {
+		// Smart unlock: check and handle before resolving
+		if err := ensureUnlocked(store, autoUnlock); err != nil {
 			return err
 		}
 
-		if cfg.EnvOverrides != nil {
-			envMap, _ := store.ResolveProfiles(cfg.VibeKey.Profiles)
-			for secretName, newEnvVar := range cfg.EnvOverrides {
-				for oldEnvVar, sec := range envMap {
-					if sec == secretName {
-						if val, ok := envValues[oldEnvVar]; ok {
-							delete(envValues, oldEnvVar)
-							envValues[newEnvVar] = val
-						}
-						break
-					}
-				}
-			}
-		}
-
-		if cfg.ExtraSecrets != nil {
-			for secretName, envVar := range cfg.ExtraSecrets {
-				val, err := store.GetSecretValue(secretName)
-				if err != nil {
-					return fmt.Errorf("extra secret %s: %w", secretName, err)
-				}
-				envValues[envVar] = val
-			}
+		envValues, err := store.ResolveProjectEnv(cfg)
+		if err != nil {
+			return err
 		}
 
 		env := os.Environ()

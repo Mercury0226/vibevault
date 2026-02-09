@@ -23,7 +23,7 @@ func StoreMasterKey(masterKey string) error {
 func GetMasterKey() (string, error) {
 	mk, err := keyring.Get(keyringService, keyringUser)
 	if err != nil {
-		return "", fmt.Errorf("get master key from OS keyring: %w\n\nHave you run 'vibekey init'?", err)
+		return "", fmt.Errorf("get master key from OS keyring: %w", err)
 	}
 	return mk, nil
 }

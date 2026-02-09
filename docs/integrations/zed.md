@@ -29,6 +29,13 @@ This adds the MCP server to Zed's `settings.json` under `context_servers`.
 
 Note: Zed uses a different format (`context_servers` with nested `command.path`) compared to other tools.
 
+## Token Management
+
+- Install/repair config (safe to re-run): `vibekey install zed`
+- Rotate token (replaces the old token): `vibekey install zed --rotate-token`
+- Preview token/config: `vibekey install zed --dry-run`
+- Disable: remove the `vibekey` entry from `settings.json`
+
 ## Manual Setup
 
 1. Open Zed
@@ -36,6 +43,14 @@ Note: Zed uses a different format (`context_servers` with nested `command.path`)
 3. Add the `context_servers` entry above
 
 Or edit the settings file directly.
+
+If you are doing a **first-time manual setup**, run:
+
+```bash
+vibekey install zed --dry-run --activate-token
+```
+
+Then copy the generated config into `settings.json`. If you're already installed, `vibekey install zed --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -49,6 +64,19 @@ Note: Zed does not currently have a stable Windows release.
 ## Usage in Zed
 
 After installing, VibeKey tools are available in Zed's Agent Panel. The tools follow the same interface as other clients.
+
+Available VibeKey MCP tools include:
+
+- `profiles_list`
+- `project_inspect`
+- `env_materialize`
+- `env_inject`
+- `env_diff`
+- `vault_status`
+- `setup_guide`
+- `doctor`
+- `audit_tail`
+- `secrets_list`
 
 ## Alternative: Zed Extension
 

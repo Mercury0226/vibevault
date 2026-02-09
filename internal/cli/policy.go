@@ -2,9 +2,10 @@ package cli
 
 import (
 	"fmt"
+	"os"
+	"regexp"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -57,6 +58,11 @@ var policyListCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		clientID, _ := cmd.Flags().GetString("client")
 		projectRoot, _ := cmd.Flags().GetString("project")
+		if clientID != "" {
+			if err := validateClientID(clientID); err != nil {
+				return err
+			}
+		}
 
 		store, err := openStore()
 		if err != nil {
@@ -91,7 +97,13 @@ var policyListCmd = &cobra.Command{
 }
 
 func upsertPolicy(cmd *cobra.Command, clientID string, allowed bool) error {
+	if err := validateClientID(clientID); err != nil {
+		return err
+	}
 	projectRoot, _ := cmd.Flags().GetString("project")
+	if err := validateProjectRoot(projectRoot); err != nil {
+		return err
+	}
 	opsFlag, _ := cmd.Flags().GetString("op")
 	ops, err := parsePolicyOps(opsFlag)
 	if err != nil {
@@ -142,4 +154,30 @@ func parsePolicyOps(opsFlag string) ([]string, error) {
 		return nil, fmt.Errorf("no valid operations provided")
 	}
 	return ops, nil
+}
+
+var clientIDRegex = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+func validateClientID(clientID string) error {
+	if strings.TrimSpace(clientID) == "" {
+		return fmt.Errorf("client id is required")
+	}
+	if !clientIDRegex.MatchString(clientID) {
+		return fmt.Errorf("invalid client id %q (allowed: letters, numbers, dot, underscore, dash)", clientID)
+	}
+	return nil
+}
+
+func validateProjectRoot(projectRoot string) error {
+	if strings.TrimSpace(projectRoot) == "" {
+		return fmt.Errorf("project root is required")
+	}
+	info, err := os.Stat(projectRoot)
+	if err != nil {
+		return fmt.Errorf("project root not found: %w", err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("project root must be a directory")
+	}
+	return nil
 }

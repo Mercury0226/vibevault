@@ -53,6 +53,8 @@ func (s *Store) ValidateMcpClientToken(clientID, token string) (bool, error) {
 		return false, nil
 	}
 
-	_, _ = s.db.Exec(`UPDATE mcp_clients SET last_used_at = CURRENT_TIMESTAMP WHERE client_id = ?`, clientID)
+	if _, err := s.db.Exec(`UPDATE mcp_clients SET last_used_at = CURRENT_TIMESTAMP WHERE client_id = ?`, clientID); err != nil {
+		return false, fmt.Errorf("update mcp client last_used_at: %w", err)
+	}
 	return true, nil
 }

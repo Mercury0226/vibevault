@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/spf13/cobra"
 	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -35,7 +35,7 @@ var initCmd = &cobra.Command{
 			return err
 		}
 
-	store, err := openStore()
+		store, err := openStore()
 		if err != nil {
 			return err
 		}

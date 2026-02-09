@@ -172,6 +172,47 @@ func TestProfileCRUD(t *testing.T) {
 	}
 }
 
+func TestResolveProfilesEdgeCases(t *testing.T) {
+	store, cleanup := setupTestStore(t)
+	defer cleanup()
+
+	if _, err := store.ResolveProfiles(nil); err == nil {
+		t.Fatal("expected error for empty profile list")
+	}
+
+	if err := store.SetSecret("openai.api_key", "sk-test", ""); err != nil {
+		t.Fatalf("SetSecret: %v", err)
+	}
+	if err := store.SetSecret("openai.api_key_alt", "sk-alt", ""); err != nil {
+		t.Fatalf("SetSecret: %v", err)
+	}
+
+	if err := store.CreateProfile("p1"); err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	if err := store.CreateProfile("p2"); err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	if err := store.AddProfileEntry("p1", "openai.api_key", "OPENAI_API_KEY"); err != nil {
+		t.Fatalf("AddProfileEntry: %v", err)
+	}
+	if err := store.AddProfileEntry("p2", "openai.api_key_alt", "OPENAI_API_KEY"); err != nil {
+		t.Fatalf("AddProfileEntry: %v", err)
+	}
+
+	if _, err := store.ResolveProfiles([]string{"p1", "p1"}); err == nil {
+		t.Fatal("expected error for duplicate profile names")
+	}
+
+	envMap, err := store.ResolveProfiles([]string{"p1", "p2"})
+	if err != nil {
+		t.Fatalf("ResolveProfiles: %v", err)
+	}
+	if envMap["OPENAI_API_KEY"] != "openai.api_key_alt" {
+		t.Fatalf("expected last profile to win, got %q", envMap["OPENAI_API_KEY"])
+	}
+}
+
 func TestAuditLog(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()
@@ -194,6 +235,47 @@ func TestAuditLog(t *testing.T) {
 	}
 }
 
+func TestUnlockExpiryAndCleanup(t *testing.T) {
+	store, cleanup := setupTestStore(t)
+	defer cleanup()
+
+	expiry, err := store.GetUnlockExpiry()
+	if err != nil {
+		t.Fatalf("GetUnlockExpiry: %v", err)
+	}
+	if expiry != nil {
+		t.Fatal("expected nil expiry with no sessions")
+	}
+
+	if _, err := store.db.Exec(`INSERT INTO unlock_sessions (expires_at) VALUES (?)`, time.Now().UTC().Add(-time.Hour)); err != nil {
+		t.Fatalf("insert expired session: %v", err)
+	}
+	unlocked, err := store.IsUnlocked()
+	if err != nil {
+		t.Fatalf("IsUnlocked: %v", err)
+	}
+	if unlocked {
+		t.Fatal("expected locked with expired session")
+	}
+	var count int
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM unlock_sessions`).Scan(&count); err != nil {
+		t.Fatalf("count unlock sessions: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("expected expired sessions cleaned up, found %d", count)
+	}
+
+	if err := store.CreateUnlockSession(time.Hour); err != nil {
+		t.Fatalf("CreateUnlockSession: %v", err)
+	}
+	expiry, err = store.GetUnlockExpiry()
+	if err != nil {
+		t.Fatalf("GetUnlockExpiry: %v", err)
+	}
+	if expiry == nil {
+		t.Fatal("expected non-nil expiry")
+	}
+}
 func TestUnlockSession(t *testing.T) {
 	store, cleanup := setupTestStore(t)
 	defer cleanup()

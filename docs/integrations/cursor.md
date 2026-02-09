@@ -27,6 +27,13 @@ This writes the MCP configuration to `~/.cursor/mcp.json` (global, all projects)
 
 > Note: `vibekey install cursor` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
 
+## Token Management
+
+- Install/repair config (safe to re-run): `vibekey install cursor`
+- Rotate token (replaces the old token): `vibekey install cursor --rotate-token`
+- Preview token/config: `vibekey install cursor --dry-run`
+- Disable: remove the `vibekey` entry from `mcp.json`
+
 ## Manual Setup
 
 If you prefer to configure manually:
@@ -34,7 +41,15 @@ If you prefer to configure manually:
 1. Open Cursor Settings (Ctrl+Shift+J)
 2. Navigate to **MCP** section
 3. Click **Add new global MCP server**
-4. Enter the configuration above (replace `/path/to/vibekey` with the actual binary path). If you edit manually, make sure the token values match your local install.
+4. Enter the configuration above (replace `/path/to/vibekey` with the actual binary path).
+
+If you are doing a **first-time manual setup**, run:
+
+```bash
+vibekey install cursor --dry-run --activate-token
+```
+
+Then copy the generated config into Cursor. If you're already installed, `vibekey install cursor --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -54,8 +69,14 @@ Once installed, the AI in Cursor can use these tools:
 | `project_inspect` | See what the current project needs |
 | `env_materialize` | Write .env.local for the project |
 | `env_inject` | Get the `vibekey run` command |
+| `env_diff` | Compare project needs vs vault contents (missing/matched/extra) |
+| `vault_status` | Check vault unlock status and counts |
+| `setup_guide` | Get next-step setup commands based on current state |
+| `doctor` | Run diagnostics and return fix suggestions |
 | `audit_tail` | Check recent secret access log |
 | `secrets_list` | List stored secret names |
+
+VibeKey also exposes MCP **resources** and **prompts** (for example, `setup-project` and `diagnose-issues`).
 
 ## Usage Example
 
@@ -72,5 +93,5 @@ For project-specific MCP config (instead of global), create `.cursor/mcp.json` i
 ## Troubleshooting
 
 - **MCP server not appearing**: Restart Cursor after running `vibekey install cursor`
-- **Vault not found**: Run `vibekey init` first to create your vault
+- **Vault not found**: Run `vibekey add <name>` (recommended) or `vibekey init` to create your vault
 - **Permission error**: Ensure vibekey binary is executable

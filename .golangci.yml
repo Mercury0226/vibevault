@@ -1,0 +1,47 @@
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - errcheck
+    - gosec
+    - govet
+    - staticcheck
+    - ineffassign
+    - gosimple
+    - typecheck
+    - unused
+    - revive
+    - gocritic
+    - nolintlint
+    - misspell
+    - prealloc
+
+linters-settings:
+  revive:
+    severity: warning
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - style
+    disabled-checks:
+      - hugeParam
+  nolintlint:
+    require-explanation: true
+    require-specific: true
+  misspell:
+    locale: US
+
+issues:
+  exclude-use-default: false
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - gosec
+        - gocritic
+        - prealloc
+  exclude-dirs:
+    - dist
+    - vendor

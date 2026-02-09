@@ -22,8 +22,9 @@ type Secret struct {
 
 // Store manages the encrypted SQLite vault.
 type Store struct {
-	db  *sql.DB
-	key []byte // derived AES key
+	db    *sql.DB
+	key   []byte // derived AES key (current version: v2)
+	keyV1 []byte // legacy v1 key for migration
 }
 
 // DefaultVaultDir returns the default vault directory (~/.vibekey/).
@@ -85,13 +86,20 @@ func OpenStoreAt(dbPath string, masterKey string) (*Store, error) {
 	}
 
 	s := &Store{
-		db:  db,
-		key: DeriveKey(masterKey),
+		db:    db,
+		key:   DeriveKeyV2(masterKey),
+		keyV1: DeriveKey(masterKey),
 	}
 
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
+	}
+
+	// Auto-migrate v1 secrets to v2 KDF
+	if err := s.migrateKDF(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("kdf migration: %w", err)
 	}
 
 	return s, nil
@@ -163,6 +171,25 @@ func (s *Store) migrate() error {
 	if err := s.ensureAuditHashColumns(); err != nil {
 		return err
 	}
+	if err := s.ensureKDFVersionColumn(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensureKDFVersionColumn adds the kdf_version column to secrets if missing.
+func (s *Store) ensureKDFVersionColumn() error {
+	var count int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('secrets') WHERE name='kdf_version'`).Scan(&count)
+	if err != nil {
+		return fmt.Errorf("check kdf_version column: %w", err)
+	}
+	if count == 0 {
+		_, err := s.db.Exec(`ALTER TABLE secrets ADD COLUMN kdf_version INTEGER DEFAULT 1`)
+		if err != nil {
+			return fmt.Errorf("add kdf_version column: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -174,13 +201,14 @@ func (s *Store) SetSecret(name, plaintext, tags string) error {
 	}
 
 	_, err = s.db.Exec(`
-		INSERT INTO secrets (name, value, tags, updated_at)
-		VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+		INSERT INTO secrets (name, value, tags, kdf_version, updated_at)
+		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
 		ON CONFLICT(name) DO UPDATE SET
 			value = excluded.value,
 			tags = excluded.tags,
+			kdf_version = excluded.kdf_version,
 			updated_at = CURRENT_TIMESTAMP
-	`, name, encrypted, tags)
+	`, name, encrypted, tags, CurrentKDFVersion)
 	if err != nil {
 		return fmt.Errorf("store secret: %w", err)
 	}

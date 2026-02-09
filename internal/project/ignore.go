@@ -59,6 +59,9 @@ func normalizeIgnoreEntry(dir, filename string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("normalize ignore entry: %w", err)
 		}
+		if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return "", fmt.Errorf("ignore entry must be within project directory")
+		}
 		entry = rel
 	}
 	entry = filepath.Clean(entry)

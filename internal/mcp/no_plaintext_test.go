@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -50,6 +51,12 @@ func TestMcpNoPlaintextInOutputs(t *testing.T) {
 	}
 
 	h := &handler{store: store, clientID: "cursor"}
+
+	// Ensure vault_status/setup_guide use this project as cwd when needed.
+	oldWD, _ := os.Getwd()
+	_ = os.Chdir(projectDir)
+	defer func() { _ = os.Chdir(oldWD) }()
+
 	res, _, err := h.envMaterialize(context.Background(), projectDir, ".env.local")
 	if err != nil {
 		t.Fatalf("envMaterialize: %v", err)
@@ -61,6 +68,30 @@ func TestMcpNoPlaintextInOutputs(t *testing.T) {
 		t.Fatalf("envInject: %v", err)
 	}
 	assertNoPlaintext(t, secretValue, resultText(t, res), "envInject response")
+
+	res, _, err = h.envDiff(context.Background(), projectDir)
+	if err != nil {
+		t.Fatalf("envDiff: %v", err)
+	}
+	assertNoPlaintext(t, secretValue, resultText(t, res), "envDiff response")
+
+	res, _, err = h.vaultStatus(context.Background())
+	if err != nil {
+		t.Fatalf("vaultStatus: %v", err)
+	}
+	assertNoPlaintext(t, secretValue, resultText(t, res), "vaultStatus response")
+
+	res, _, err = h.setupGuide(context.Background(), projectDir)
+	if err != nil {
+		t.Fatalf("setupGuide: %v", err)
+	}
+	assertNoPlaintext(t, secretValue, resultText(t, res), "setupGuide response")
+
+	res, _, err = h.doctor(context.Background(), projectDir)
+	if err != nil {
+		t.Fatalf("doctor: %v", err)
+	}
+	assertNoPlaintext(t, secretValue, resultText(t, res), "doctor response")
 
 	entries, err := store.GetAuditLog(10)
 	if err != nil {

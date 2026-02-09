@@ -27,6 +27,13 @@ This writes the MCP configuration to Cline's settings directory.
 
 > Note: `vibekey install cline` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
 
+## Token Management
+
+- Install/repair config (safe to re-run): `vibekey install cline`
+- Rotate token (replaces the old token): `vibekey install cline --rotate-token`
+- Preview token/config: `vibekey install cline --dry-run`
+- Disable: remove the `vibekey` entry from the Cline MCP settings file
+
 ## Manual Setup
 
 1. Open VS Code
@@ -36,6 +43,30 @@ This writes the MCP configuration to Cline's settings directory.
 5. Add the vibekey server configuration
 
 Or edit the config file directly:
+
+```json
+{
+  "mcpServers": {
+    "vibekey": {
+      "command": "/path/to/vibekey",
+      "args": ["mcp-server", "--client", "cline", "--token-env", "VIBEKEY_MCP_TOKEN"],
+      "env": {
+        "VIBEKEY_MCP_TOKEN": "<generated-token>"
+      }
+    }
+  }
+}
+```
+
+Replace `/path/to/vibekey` with the actual binary path.
+
+If you are doing a **first-time manual setup**, run:
+
+```bash
+vibekey install cline --dry-run --activate-token
+```
+
+Then copy the generated config into Cline's MCP settings file. If you're already installed, `vibekey install cline --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -50,6 +81,19 @@ Or edit the config file directly:
 Once configured, Cline can automatically use VibeKey tools when working with projects that have a `vibekey.toml`. Tell Cline:
 
 > "Check what secrets this project needs and set up the .env"
+
+Available VibeKey MCP tools include:
+
+- `profiles_list`
+- `project_inspect`
+- `env_materialize`
+- `env_inject`
+- `env_diff`
+- `vault_status`
+- `setup_guide`
+- `doctor`
+- `audit_tail`
+- `secrets_list`
 
 ## Troubleshooting
 

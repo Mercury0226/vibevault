@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 )
@@ -13,9 +14,9 @@ const ConfigFileName = "vibekey.toml"
 // Config represents the project-level vibekey.toml file.
 // This file is safe to commit -- it never contains secret values.
 type Config struct {
-	VibeKey      VibeKeySection       `toml:"vibekey"`
-	EnvOverrides map[string]string    `toml:"env_overrides,omitempty"`
-	ExtraSecrets map[string]string    `toml:"extra_secrets,omitempty"`
+	VibeKey      VibeKeySection    `toml:"vibekey"`
+	EnvOverrides map[string]string `toml:"env_overrides,omitempty"`
+	ExtraSecrets map[string]string `toml:"extra_secrets,omitempty"`
 }
 
 // VibeKeySection holds the core project config.
@@ -70,6 +71,19 @@ func LoadConfigFromDir(dir string) (*Config, string, error) {
 
 // WriteConfig writes a vibekey.toml to the given directory.
 func WriteConfig(dir string, cfg *Config) (string, error) {
+	if strings.TrimSpace(dir) == "" {
+		return "", fmt.Errorf("config directory is required")
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", fmt.Errorf("config directory not found: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("config directory must be a directory")
+	}
+	if cfg == nil {
+		return "", fmt.Errorf("config is required")
+	}
 	path := filepath.Join(dir, ConfigFileName)
 	f, err := os.Create(path)
 	if err != nil {

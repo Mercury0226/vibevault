@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -11,23 +12,32 @@ var ErrUnlockRequired = errors.New("vault is locked; run 'vibekey unlock --ttl 1
 
 // CreateUnlockSession creates a time-limited unlock session.
 func (s *Store) CreateUnlockSession(ttl time.Duration) error {
-	expiresAt := time.Now().Add(ttl)
+	if err := ValidateTTL(ttl); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	expiresAt := now.Add(ttl)
 	_, err := s.db.Exec(`INSERT INTO unlock_sessions (expires_at) VALUES (?)`, expiresAt)
 	if err != nil {
 		return fmt.Errorf("create unlock session: %w", err)
 	}
 	// Clean up expired sessions
-	s.db.Exec(`DELETE FROM unlock_sessions WHERE expires_at < CURRENT_TIMESTAMP`)
+	if _, err := s.db.Exec(`DELETE FROM unlock_sessions WHERE expires_at < ?`, now); err != nil {
+		return fmt.Errorf("cleanup expired unlock sessions: %w", err)
+	}
 	return nil
 }
 
 // IsUnlocked returns true if there is an active (non-expired) unlock session.
 func (s *Store) IsUnlocked() (bool, error) {
+	now := time.Now().UTC()
 	// Clean up expired
-	s.db.Exec(`DELETE FROM unlock_sessions WHERE expires_at < CURRENT_TIMESTAMP`)
+	if _, err := s.db.Exec(`DELETE FROM unlock_sessions WHERE expires_at < ?`, now); err != nil {
+		return false, fmt.Errorf("cleanup expired unlock sessions: %w", err)
+	}
 
 	var count int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM unlock_sessions WHERE expires_at > CURRENT_TIMESTAMP`).Scan(&count)
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM unlock_sessions WHERE expires_at > ?`, now).Scan(&count)
 	if err != nil {
 		return false, fmt.Errorf("check unlock: %w", err)
 	}
@@ -57,13 +67,27 @@ func (s *Store) RevokeUnlock() error {
 
 // GetUnlockExpiry returns the latest unlock session expiry time, if any.
 func (s *Store) GetUnlockExpiry() (*time.Time, error) {
-	var expiry time.Time
-	err := s.db.QueryRow(`SELECT MAX(expires_at) FROM unlock_sessions WHERE expires_at > CURRENT_TIMESTAMP`).Scan(&expiry)
+	var raw sql.NullString
+	err := s.db.QueryRow(`SELECT MAX(expires_at) FROM unlock_sessions WHERE expires_at > ?`, time.Now().UTC()).Scan(&raw)
 	if err != nil {
-		return nil, nil // no active session
+		return nil, fmt.Errorf("get unlock expiry: %w", err)
 	}
-	if expiry.IsZero() {
+	if !raw.Valid || raw.String == "" {
 		return nil, nil
 	}
-	return &expiry, nil
+	// SQLite stores timestamps as strings; try common layouts
+	for _, layout := range []string{
+		time.RFC3339Nano,
+		time.RFC3339,
+		"2006-01-02T15:04:05Z",
+		"2006-01-02 15:04:05.999999999 +0000 UTC",
+		"2006-01-02 15:04:05.999999999-07:00",
+		"2006-01-02 15:04:05.999999999Z07:00",
+		"2006-01-02 15:04:05",
+	} {
+		if t, err := time.Parse(layout, raw.String); err == nil {
+			return &t, nil
+		}
+	}
+	return nil, fmt.Errorf("get unlock expiry: cannot parse time %q", raw.String)
 }

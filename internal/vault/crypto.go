@@ -10,18 +10,41 @@ import (
 	"io"
 	"os"
 
+	"golang.org/x/crypto/hkdf"
 	"golang.org/x/term"
 )
 
 const (
 	keySize   = 32 // AES-256
 	nonceSize = 12 // GCM standard nonce
+
+	// KDFVersionV1 is the legacy SHA-256 key derivation.
+	KDFVersionV1 = 1
+	// KDFVersionV2 is HKDF-SHA256 with domain separation.
+	KDFVersionV2 = 2
+	// CurrentKDFVersion is the version used for new secrets.
+	CurrentKDFVersion = KDFVersionV2
 )
 
-// DeriveKey derives a 32-byte AES key from the master key string using SHA-256.
+// DeriveKey derives a 32-byte AES key using legacy SHA-256 (v1).
+// Kept for backward compatibility with existing vaults.
 func DeriveKey(masterKey string) []byte {
 	h := sha256.Sum256([]byte(masterKey))
 	return h[:]
+}
+
+// DeriveKeyV2 derives a 32-byte AES key using HKDF-SHA256 with domain separation.
+// This provides proper cryptographic key derivation with salt and info parameters.
+func DeriveKeyV2(masterKey string) []byte {
+	salt := []byte("vibekey-vault-v2")
+	info := []byte("aes-256-gcm")
+	reader := hkdf.New(sha256.New, []byte(masterKey), salt, info)
+	key := make([]byte, keySize)
+	if _, err := io.ReadFull(reader, key); err != nil {
+		// This should never fail with valid inputs
+		panic(fmt.Sprintf("hkdf read failed: %v", err))
+	}
+	return key
 }
 
 // Encrypt encrypts plaintext with AES-256-GCM, returning base64-encoded ciphertext.

@@ -26,6 +26,13 @@ mcpServers:
       VIBEKEY_MCP_TOKEN: "<generated-token>"
 ```
 
+## Token Management
+
+- Install/repair config (safe to re-run): `vibekey install continue`
+- Rotate token (replaces the old token): `vibekey install continue --rotate-token`
+- Preview token/config: `vibekey install continue --dry-run`
+- Disable: remove the `vibekey` entry from `config.yaml`
+
 ## Manual Setup
 
 Edit `~/.continue/config.yaml` and add under `mcpServers`:
@@ -44,7 +51,15 @@ mcpServers:
       VIBEKEY_MCP_TOKEN: "<generated-token>"
 ```
 
-Replace `/path/to/vibekey` with the actual binary path. If you edit manually, make sure the token values match your local install.
+Replace `/path/to/vibekey` with the actual binary path.
+
+If you are doing a **first-time manual setup**, run:
+
+```bash
+vibekey install continue --dry-run --activate-token
+```
+
+Then copy the generated config into `config.yaml`. If you're already installed, `vibekey install continue --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -62,8 +77,14 @@ After installing, VibeKey tools appear when you type `@` in Continue and select 
 - `project_inspect` - Inspect project needs
 - `env_materialize` - Write .env.local
 - `env_inject` - Get run command
+- `env_diff` - Compare project needs vs vault contents
+- `vault_status` - Check vault unlock status and counts
+- `setup_guide` - Get next-step setup commands
+- `doctor` - Run diagnostics and return fix suggestions
 - `audit_tail` - View audit log
 - `secrets_list` - List secret names
+
+VibeKey also exposes MCP resources and prompts (if supported by the client).
 
 ## Troubleshooting
 

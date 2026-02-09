@@ -1,0 +1,7 @@
+# Default owner for the entire repository
+* @Mercury0226
+
+# Security-sensitive paths
+internal/vault/ @Mercury0226
+internal/mcp/   @Mercury0226
+internal/secure/ @Mercury0226

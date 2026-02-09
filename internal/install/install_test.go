@@ -203,3 +203,143 @@ func TestInstallJSONAt_DryRun(t *testing.T) {
 		t.Fatal("dry run should not create file")
 	}
 }
+
+func TestFindClientInvalidID(t *testing.T) {
+	if _, err := FindClient("not-a-client"); err == nil {
+		t.Fatal("expected error for unknown client")
+	}
+}
+
+func TestInstallZedSettings_DryRun(t *testing.T) {
+	dir := t.TempDir()
+	client := &ClientInfo{
+		Name:       "Zed",
+		ID:         "zed",
+		ConfigPath: filepath.Join(dir, "settings.json"),
+		Format:     "json-settings",
+	}
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server", "--client", "zed", "--token", "test"}}
+	res, err := installZedSettings(client, entry, true, &InstallResult{})
+	if err != nil {
+		t.Fatalf("installZedSettings: %v", err)
+	}
+	if res.DryRun == "" {
+		t.Fatal("expected DryRun output for Zed install")
+	}
+	if !strings.Contains(res.DryRun, "context_servers") {
+		t.Fatal("expected context_servers in output")
+	}
+	if !strings.Contains(res.DryRun, "vibekey") {
+		t.Fatal("expected vibekey entry in output")
+	}
+}
+
+func TestInstallVSCodeMcpJSON_DryRun(t *testing.T) {
+	dir := t.TempDir()
+	client := &ClientInfo{
+		Name:       "VS Code (Copilot Chat)",
+		ID:         "copilot",
+		ConfigPath: filepath.Join(dir, "mcp.json"),
+		Format:     "json-servers",
+	}
+	entry := MCPServerConfig{Command: "/usr/bin/vibekey", Args: []string{"mcp-server", "--client", "copilot", "--token-env", "VIBEKEY_MCP_TOKEN"}, Env: map[string]string{"VIBEKEY_MCP_TOKEN": "test"}}
+	res, err := installVSCodeMcpJSON(client, entry, true, &InstallResult{})
+	if err != nil {
+		t.Fatalf("installVSCodeMcpJSON: %v", err)
+	}
+	if res.DryRun == "" {
+		t.Fatal("expected DryRun output for VS Code install")
+	}
+	if !strings.Contains(res.DryRun, `"servers"`) {
+		t.Fatal("expected servers key in output")
+	}
+	if !strings.Contains(res.DryRun, `"type": "stdio"`) {
+		t.Fatal("expected stdio type in output")
+	}
+	if !strings.Contains(res.DryRun, `"vibekey"`) {
+		t.Fatal("expected vibekey entry in output")
+	}
+}
+
+func TestTokenExtraction_JSONMcpServers(t *testing.T) {
+	data := []byte(`{
+  "mcpServers": {
+    "vibekey": {
+      "command": "/path/to/vibekey",
+      "args": ["mcp-server", "--client", "cursor", "--token-env", "VIBEKEY_MCP_TOKEN"],
+      "env": { "VIBEKEY_MCP_TOKEN": "TOKEN123" }
+    }
+  }
+}`)
+	token, ok, err := extractTokenFromJSONServers(data, "mcpServers")
+	if err != nil {
+		t.Fatalf("extractTokenFromJSONServers: %v", err)
+	}
+	if !ok || token != "TOKEN123" {
+		t.Fatalf("expected TOKEN123, got %q (ok=%v)", token, ok)
+	}
+}
+
+func TestTokenExtraction_JSONServers(t *testing.T) {
+	data := []byte(`{
+  "servers": {
+    "vibekey": {
+      "type": "stdio",
+      "command": "/path/to/vibekey",
+      "args": ["mcp-server", "--client", "copilot", "--token-env", "VIBEKEY_MCP_TOKEN"],
+      "env": { "VIBEKEY_MCP_TOKEN": "TOKEN456" }
+    }
+  }
+}`)
+	token, ok, err := extractTokenFromJSONServers(data, "servers")
+	if err != nil {
+		t.Fatalf("extractTokenFromJSONServers: %v", err)
+	}
+	if !ok || token != "TOKEN456" {
+		t.Fatalf("expected TOKEN456, got %q (ok=%v)", token, ok)
+	}
+}
+
+func TestTokenExtraction_ZedSettings(t *testing.T) {
+	data := []byte(`{
+  "context_servers": {
+    "vibekey": {
+      "command": {
+        "path": "/path/to/vibekey",
+        "args": ["mcp-server", "--client", "zed", "--token", "TOKZED"]
+      },
+      "settings": {}
+    }
+  }
+}`)
+	token, ok, err := extractTokenFromZedSettings(data)
+	if err != nil {
+		t.Fatalf("extractTokenFromZedSettings: %v", err)
+	}
+	if !ok || token != "TOKZED" {
+		t.Fatalf("expected TOKZED, got %q (ok=%v)", token, ok)
+	}
+}
+
+func TestTokenExtraction_ContinueYAML(t *testing.T) {
+	data := []byte(`
+mcpServers:
+  - name: vibekey
+    command: /path/to/vibekey
+    args:
+      - mcp-server
+      - --client
+      - continue
+      - --token-env
+      - VIBEKEY_MCP_TOKEN
+    env:
+      VIBEKEY_MCP_TOKEN: TOKYAML
+`)
+	token, ok, err := extractTokenFromContinueYAML(data)
+	if err != nil {
+		t.Fatalf("extractTokenFromContinueYAML: %v", err)
+	}
+	if !ok || token != "TOKYAML" {
+		t.Fatalf("expected TOKYAML, got %q (ok=%v)", token, ok)
+	}
+}

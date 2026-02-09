@@ -139,3 +139,35 @@ func TestEnsureIgnoreFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigInvalid(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ConfigFileName)
+	if err := os.WriteFile(path, []byte("invalid = ["), 0644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+	if _, err := LoadConfig(path); err == nil {
+		t.Fatal("expected error for invalid TOML")
+	}
+}
+
+func TestWriteConfigNil(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := WriteConfig(dir, nil); err == nil {
+		t.Fatal("expected error for nil config")
+	}
+}
+
+func TestSplitLines(t *testing.T) {
+	input := "a\nb\r\n\nc"
+	lines := splitLines(input)
+	expected := []string{"a", "b", "", "c"}
+	if len(lines) != len(expected) {
+		t.Fatalf("expected %d lines, got %d", len(expected), len(lines))
+	}
+	for i, want := range expected {
+		if lines[i] != want {
+			t.Fatalf("line %d: expected %q, got %q", i, want, lines[i])
+		}
+	}
+}

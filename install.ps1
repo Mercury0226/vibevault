@@ -6,7 +6,12 @@ $Repo = "Mercury0226/vibekey"
 $InstallDir = "$env:LOCALAPPDATA\vibekey"
 
 # Detect architecture
-$Arch = if ([Environment]::Is64BitOperatingSystem) { "amd64" } else { "386" }
+$Arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
+    "Arm64" { "arm64" }
+    "X64" { "amd64" }
+    "X86" { "386" }
+    default { throw "Unsupported architecture: $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)" }
+}
 
 # Fetch latest release
 Write-Host "Fetching latest release..."
@@ -16,12 +21,25 @@ $Version = $Tag.TrimStart("v")
 
 $Filename = "vibekey_${Version}_windows_${Arch}.zip"
 $Url = "https://github.com/$Repo/releases/download/$Tag/$Filename"
+$ChecksumsUrl = "https://github.com/$Repo/releases/download/$Tag/checksums.txt"
 
 Write-Host "Downloading vibekey $Version for windows/$Arch..."
 $TmpDir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP "vibekey-install-$(Get-Random)")
 $ZipPath = Join-Path $TmpDir $Filename
 
 Invoke-WebRequest -Uri $Url -OutFile $ZipPath
+$ChecksumsPath = Join-Path $TmpDir "checksums.txt"
+Invoke-WebRequest -Uri $ChecksumsUrl -OutFile $ChecksumsPath
+
+$ExpectedLine = Select-String -Path $ChecksumsPath -Pattern " $Filename$" | Select-Object -First 1
+if (-not $ExpectedLine) {
+    throw "Checksum not found for $Filename"
+}
+$ExpectedHash = ($ExpectedLine.Line -split "\s+")[0].ToLower()
+$ActualHash = (Get-FileHash -Algorithm SHA256 $ZipPath).Hash.ToLower()
+if ($ExpectedHash -ne $ActualHash) {
+    throw "Checksum mismatch for $Filename"
+}
 Expand-Archive -Path $ZipPath -DestinationPath $TmpDir -Force
 
 # Install
@@ -46,6 +64,6 @@ Write-Host ""
 Write-Host "vibekey $Version installed to $InstallDir\vibekey.exe"
 Write-Host ""
 Write-Host "Get started:"
-Write-Host "  vibekey init"
-Write-Host "  vibekey set openai.api_key"
-Write-Host "  vibekey install cursor"
+Write-Host "  vibekey add openai.api_key      # Add a key (auto-init, auto-profile, auto-link)"
+Write-Host "  vibekey install cursor           # Set up MCP in your AI tool"
+Write-Host "  vibekey run -- npm run dev       # Run with secrets injected"

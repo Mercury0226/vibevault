@@ -2,53 +2,19 @@
 
 This walkthrough shows how to use VibeKey with a typical fullstack project.
 
-## 1. Store Your API Keys (One Time)
-
-```bash
-# Initialize vault (if not already done)
-vibekey init
-
-# Store secrets interactively (values are never echoed)
-vibekey set openai.api_key
-# Enter value for openai.api_key: ****
-
-vibekey set supabase.url
-# Enter value for supabase.url: ****
-
-vibekey set supabase.anon_key
-# Enter value for supabase.anon_key: ****
-
-vibekey set supabase.service_role_key
-# Enter value for supabase.service_role_key: ****
-```
-
-## 2. Create a Profile
-
-```bash
-vibekey profile create fullstack
-
-vibekey profile add fullstack openai.api_key          --env OPENAI_API_KEY
-vibekey profile add fullstack supabase.url             --env NEXT_PUBLIC_SUPABASE_URL
-vibekey profile add fullstack supabase.anon_key        --env NEXT_PUBLIC_SUPABASE_ANON_KEY
-vibekey profile add fullstack supabase.service_role_key --env SUPABASE_SERVICE_ROLE_KEY
-```
-
-## 3. Install MCP Server (One Time)
-
-```bash
-# Install for whatever AI tools you use
-vibekey install cursor
-vibekey install claude-code
-```
-
-## 4. Link Profile to Your Project
+## 1. Add Secrets (One Time)
 
 ```bash
 cd my-nextjs-app
-vibekey link --profiles fullstack
+
+# Add secrets (stored encrypted; values are never echoed)
+vibekey add openai.api_key -p fullstack
+vibekey add supabase.url -p fullstack --env NEXT_PUBLIC_SUPABASE_URL
+vibekey add supabase.anon_key -p fullstack --env NEXT_PUBLIC_SUPABASE_ANON_KEY
+vibekey add supabase.service_role_key -p fullstack --env SUPABASE_SERVICE_ROLE_KEY
 ```
 
-This creates `vibekey.toml`:
+This creates/updates `vibekey.toml`:
 
 ```toml
 # VibeKey project configuration
@@ -58,7 +24,14 @@ This creates `vibekey.toml`:
 profiles = ["fullstack"]
 ```
 
-## 5. Use It
+## 2. Install MCP Server (Optional)
+
+```bash
+vibekey install cursor
+vibekey install claude-code
+```
+
+## 3. Use It
 
 ### Option A: Run with injection (recommended)
 
@@ -79,7 +52,7 @@ npm run dev
 
 ### Option C: Let AI do it
 
-In Cursor or Claude Code, just say:
+In Cursor or Claude Code, you can ask the assistant to:
 
 > "Set up the environment for this project and start the dev server"
 
@@ -90,7 +63,7 @@ The AI will:
 
 You never need to paste a single API key.
 
-## 6. Override Env Var Names Per Project
+## 4. Override Env Var Names Per Project
 
 If a specific project uses different env var names:
 
@@ -102,7 +75,7 @@ profiles = ["fullstack"]
 "openai.api_key" = "NEXT_PUBLIC_OPENAI_KEY"
 ```
 
-## 7. Add Project-Specific Secrets
+## 5. Add Project-Specific Secrets
 
 ```toml
 [vibekey]
@@ -112,9 +85,9 @@ profiles = ["fullstack"]
 "resend.api_key" = "RESEND_API_KEY"
 ```
 
-(Make sure `resend.api_key` is stored in your vault: `vibekey set resend.api_key`)
+(Make sure `resend.api_key` is stored in your vault: `vibekey add resend.api_key` or `vibekey set resend.api_key`)
 
-## 8. Verify Audit Trail
+## 6. Verify Audit Trail
 
 ```bash
 vibekey audit

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	gomcp "github.com/Mercury0226/vibekey/internal/mcp"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -55,11 +57,27 @@ var mcpServerCmd = &cobra.Command{
 			fmt.Fprintln(os.Stderr, "[vibekey-mcp] Warning: client token missing or invalid; sensitive tools disabled")
 		}
 
+		// Set up graceful shutdown with signal handling
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+
 		fmt.Fprintf(os.Stderr, "[vibekey-mcp] Server started\n")
 		server := gomcp.RegisterTools(store, gomcp.ServerOptions{
-			ClientID:       clientID,
+			ClientID:        clientID,
 			EnableSensitive: authorized,
 		})
-		return server.Run(context.Background(), &mcp.StdioTransport{})
+
+		errCh := make(chan error, 1)
+		go func() {
+			errCh <- server.Run(ctx, &mcp.StdioTransport{})
+		}()
+
+		select {
+		case err := <-errCh:
+			return err
+		case <-ctx.Done():
+			fmt.Fprintf(os.Stderr, "[vibekey-mcp] Shutting down...\n")
+			return nil
+		}
 	},
 }

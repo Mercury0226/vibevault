@@ -32,12 +32,30 @@ VERSION="${TAG#v}"
 
 FILENAME="vibekey_${VERSION}_${OS}_${ARCH}.tar.gz"
 URL="https://github.com/${REPO}/releases/download/${TAG}/${FILENAME}"
+CHECKSUM_URL="https://github.com/${REPO}/releases/download/${TAG}/checksums.txt"
 
 echo "Downloading vibekey ${VERSION} for ${OS}/${ARCH}..."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 curl -sSfL "$URL" -o "${TMP}/${FILENAME}"
+curl -sSfL "$CHECKSUM_URL" -o "${TMP}/checksums.txt"
+
+EXPECTED_SHA=$(grep " ${FILENAME}$" "${TMP}/checksums.txt" | awk '{print $1}')
+if [ -z "$EXPECTED_SHA" ]; then
+  echo "Checksum not found for ${FILENAME}" >&2
+  exit 1
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  echo "${EXPECTED_SHA}  ${TMP}/${FILENAME}" | sha256sum -c - >/dev/null
+elif command -v shasum >/dev/null 2>&1; then
+  echo "${EXPECTED_SHA}  ${TMP}/${FILENAME}" | shasum -a 256 -c - >/dev/null
+else
+  echo "No SHA-256 tool found (sha256sum/shasum). Aborting." >&2
+  exit 1
+fi
+
 tar -xzf "${TMP}/${FILENAME}" -C "$TMP"
 
 # Install
@@ -54,6 +72,6 @@ echo ""
 echo "vibekey ${VERSION} installed to ${INSTALL_DIR}/vibekey"
 echo ""
 echo "Get started:"
-echo "  vibekey init"
-echo "  vibekey set openai.api_key"
-echo "  vibekey install cursor"
+echo "  vibekey add openai.api_key      # Add a key (auto-init, auto-profile, auto-link)"
+echo "  vibekey install cursor           # Set up MCP in your AI tool"
+echo "  vibekey run -- npm run dev       # Run with secrets injected"

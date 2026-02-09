@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Mercury0226/vibekey/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -20,6 +21,9 @@ var unlockCmd = &cobra.Command{
 	Long:  "Enables sensitive operations (materialize/inject/run) for the specified duration. After the TTL expires, the session is automatically revoked.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ttl, _ := cmd.Flags().GetDuration("ttl")
+		if err := vault.ValidateTTL(ttl); err != nil {
+			return err
+		}
 
 		store, err := openStore()
 		if err != nil {

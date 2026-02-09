@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/spf13/cobra"
 	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/spf13/cobra"
 )
 
 func init() {
@@ -18,6 +18,7 @@ func init() {
 
 	setCmd.Flags().StringP("tags", "t", "", "Comma-separated tags (e.g., service:openai,env:prod)")
 	setCmd.Flags().StringP("value", "v", "", "Secret value (if not provided, reads interactively)")
+	removeCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt")
 }
 
 var setCmd = &cobra.Command{
@@ -32,6 +33,9 @@ Secret names use dot notation: service.key_name (e.g., openai.api_key, supabase.
 		name := args[0]
 		tags, _ := cmd.Flags().GetString("tags")
 		value, _ := cmd.Flags().GetString("value")
+		if err := vault.ValidateSecretName(name); err != nil {
+			return err
+		}
 
 		store, err := openStore()
 		if err != nil {
@@ -61,7 +65,10 @@ Secret names use dot notation: service.key_name (e.g., openai.api_key, supabase.
 			return fmt.Errorf("secret value cannot be empty")
 		}
 
-		existed, _ := store.SecretExists(name)
+		existed, err := store.SecretExists(name)
+		if err != nil {
+			return err
+		}
 		if err := store.SetSecret(name, value, tags); err != nil {
 			return err
 		}
@@ -80,13 +87,16 @@ var getCmd = &cobra.Command{
 	Short: "Show secret metadata (value is never printed)",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := vault.ValidateSecretName(args[0]); err != nil {
+			return err
+		}
 		store, err := openStore()
 		if err != nil {
 			return err
 		}
 		defer store.Close()
 
-		// We call GetSecret but never print the value
+		// We call GetSecretMetadata but never print the value
 		sec, err := store.GetSecretMetadata(args[0])
 		if err != nil {
 			return err
@@ -143,16 +153,46 @@ var removeCmd = &cobra.Command{
 	Short: "Delete a secret from the vault",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		skipConfirm, _ := cmd.Flags().GetBool("yes")
+		name := args[0]
+
+		if err := vault.ValidateSecretName(name); err != nil {
+			return err
+		}
 		store, err := openStore()
 		if err != nil {
 			return err
 		}
 		defer store.Close()
 
-		if err := store.RemoveSecret(args[0]); err != nil {
+		// Check dependencies
+		profiles, err := store.FindProfilesUsingSecret(name)
+		if err != nil {
 			return err
 		}
-		fmt.Printf("Removed: %s\n", args[0])
+
+		if !skipConfirm {
+			if len(profiles) > 0 {
+				fmt.Printf("Warning: %s is used in %d profile(s): %s\n", name, len(profiles), strings.Join(profiles, ", "))
+				fmt.Println("Removing it will also remove it from these profiles.")
+			}
+			fmt.Printf("Delete secret %q? [y/N] ", name)
+			reader := bufio.NewReader(os.Stdin)
+			answer, _ := reader.ReadString('\n')
+			answer = strings.TrimSpace(strings.ToLower(answer))
+			if answer != "y" && answer != "yes" {
+				fmt.Println("Cancelled.")
+				return nil
+			}
+		}
+
+		if err := store.RemoveSecret(name); err != nil {
+			return err
+		}
+		fmt.Printf("Removed: %s\n", name)
+		if len(profiles) > 0 {
+			fmt.Printf("Also removed from profiles: %s\n", strings.Join(profiles, ", "))
+		}
 		return nil
 	},
 }

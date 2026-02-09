@@ -15,14 +15,16 @@ import (
 func init() {
 	rootCmd.AddCommand(materializeCmd)
 	materializeCmd.Flags().String("dotenv", ".env.local", "Output filename")
+	materializeCmd.Flags().Bool("unlock", false, "Auto-unlock the vault if locked (creates a 1h session)")
 }
 
 var materializeCmd = &cobra.Command{
 	Use:   "materialize",
 	Short: "Write secrets to a .env file (and add to .gitignore)",
-	Long:  "Resolves all secrets from linked profiles and writes them to a .env file. Automatically adds the file to .gitignore.",
+	Long:  "Resolves all secrets from linked profiles and writes them to a .env file.\nAutomatically adds the file to .gitignore.\n\nUse --unlock to automatically create an unlock session if the vault is locked.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dotenv, _ := cmd.Flags().GetString("dotenv")
+		autoUnlock, _ := cmd.Flags().GetBool("unlock")
 
 		dir, err := os.Getwd()
 		if err != nil {
@@ -40,34 +42,14 @@ var materializeCmd = &cobra.Command{
 		}
 		defer store.Close()
 
-		envValues, err := store.ResolveEnvValues(cfg.VibeKey.Profiles)
-		if err != nil {
+		// Smart unlock: check and handle before resolving
+		if err := ensureUnlocked(store, autoUnlock); err != nil {
 			return err
 		}
 
-		if cfg.EnvOverrides != nil {
-			envMap, _ := store.ResolveProfiles(cfg.VibeKey.Profiles)
-			for secretName, newEnvVar := range cfg.EnvOverrides {
-				for oldEnvVar, sec := range envMap {
-					if sec == secretName {
-						if val, ok := envValues[oldEnvVar]; ok {
-							delete(envValues, oldEnvVar)
-							envValues[newEnvVar] = val
-						}
-						break
-					}
-				}
-			}
-		}
-
-		if cfg.ExtraSecrets != nil {
-			for secretName, envVar := range cfg.ExtraSecrets {
-				val, err := store.GetSecretValue(secretName)
-				if err != nil {
-					return fmt.Errorf("extra secret %s: %w", secretName, err)
-				}
-				envValues[envVar] = val
-			}
+		envValues, err := store.ResolveProjectEnv(cfg)
+		if err != nil {
+			return err
 		}
 
 		outPath := filepath.Join(dir, dotenv)

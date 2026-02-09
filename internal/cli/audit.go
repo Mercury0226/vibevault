@@ -17,6 +17,9 @@ var auditCmd = &cobra.Command{
 	Short: "View recent secret access audit log",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		tail, _ := cmd.Flags().GetInt("tail")
+		if tail < 1 {
+			return fmt.Errorf("tail must be >= 1")
+		}
 
 		store, err := openStore()
 		if err != nil {
