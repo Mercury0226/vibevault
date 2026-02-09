@@ -1,0 +1,32 @@
+# Codecov configuration
+# Docs: https://docs.codecov.com/docs/codecov-yaml
+
+codecov:
+  require_ci_to_pass: true
+
+coverage:
+  status:
+    project:
+      default:
+        # 整体覆盖率不能下降超过 2%
+        threshold: 2%
+    patch:
+      default:
+        # 新增代码至少 60% 覆盖率
+        target: 60%
+
+comment:
+  # PR 评论布局
+  layout: "reach,diff,flags,files"
+  behavior: default
+  require_changes: true    # 只在覆盖率有变化时评论
+  require_base: false
+  require_head: true
+
+ignore:
+  # 不计入覆盖率统计的路径
+  - "cmd/**"               # CLI 入口（主要是 main 函数和 cobra 胶水代码）
+  - "**/*_test.go"         # 测试文件本身
+  - "docs/**"
+  - "Formula/**"
+  - "scoop/**"
