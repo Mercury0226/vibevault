@@ -1,0 +1,120 @@
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+    - go vet ./...
+
+builds:
+  - id: vibevault
+    main: ./cmd/vibevault
+    binary: vibevault
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+      - -X github.com/Mercury0226/vibevault/internal/cli.Version={{.Version}}
+      - -X github.com/Mercury0226/vibevault/internal/cli.Commit={{.ShortCommit}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+  - id: vibekey
+    main: ./cmd/vibekey
+    binary: vibekey
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+      - -X github.com/Mercury0226/vibevault/internal/cli.Version={{.Version}}
+      - -X github.com/Mercury0226/vibevault/internal/cli.Commit={{.ShortCommit}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "vibevault_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
+
+changelog:
+  use: github-native
+
+release:
+  github:
+    owner: Mercury0226
+    name: vibevault
+  draft: false
+  prerelease: auto
+  name_template: "v{{.Version}}"
+  header: |
+    ## What's Changed
+
+    See the [CHANGELOG](https://github.com/Mercury0226/vibevault/blob/main/CHANGELOG.md) for full details.
+
+    ### Installation
+
+    ```bash
+    # macOS / Linux
+    curl -sSf https://raw.githubusercontent.com/Mercury0226/vibevault/main/install.sh | bash
+
+    # Windows PowerShell
+    irm https://raw.githubusercontent.com/Mercury0226/vibevault/main/install.ps1 | iex
+
+    # Homebrew
+    brew install Mercury0226/vibevault/vibevault
+
+    # Scoop
+    scoop bucket add vibevault https://github.com/Mercury0226/scoop-vibevault
+    scoop install vibevault
+    ```
+
+brews:
+  - name: vibevault
+    repository:
+      owner: Mercury0226
+      name: homebrew-vibevault
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/Mercury0226/vibevault"
+    description: "Centralized API key manager for AI coding tools"
+    license: "MIT"
+    install: |
+      bin.install "vibevault"
+    test: |
+      assert_match "vibevault", shell_output("#{bin}/vibevault version")
+    skip_upload: auto
+
+scoops:
+  - name: vibevault
+    repository:
+      owner: Mercury0226
+      name: scoop-vibevault
+      token: "{{ .Env.SCOOP_BUCKET_TOKEN }}"
+    homepage: "https://github.com/Mercury0226/vibevault"
+    description: "Centralized API key manager for AI coding tools"
+    license: MIT
+    skip_upload: auto

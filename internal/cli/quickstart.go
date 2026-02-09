@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/install"
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/install"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -22,7 +22,7 @@ func init() {
 var quickstartCmd = &cobra.Command{
 	Use:   "quickstart",
 	Short: "Interactive one-step setup wizard",
-	Long: `Set up VibeKey in one command: initialize the vault, import secrets,
+	Long: `Set up VibeVault in one command: initialize the vault, import secrets,
 create a profile, link to the project, install into your AI coding tool,
 and unlock -- all in a single interactive flow.
 
@@ -34,7 +34,7 @@ func runQuickstart(cmd *cobra.Command, args []string) error {
 	reader := bufio.NewReader(os.Stdin)
 	interactive := term.IsTerminal(int(os.Stdin.Fd()))
 
-	fmt.Println("VibeKey quickstart")
+	fmt.Println("VibeVault quickstart")
 	fmt.Println()
 
 	// Step 1: Initialize vault if needed
@@ -185,7 +185,7 @@ func runQuickstart(cmd *cobra.Command, args []string) error {
 			fmt.Println("  No profiles to link. Skipping.")
 		}
 	} else {
-		fmt.Println("  vibekey.toml already exists.")
+		fmt.Println("  vibevault.toml already exists.")
 	}
 	fmt.Println()
 
@@ -216,7 +216,7 @@ func runQuickstart(cmd *cobra.Command, args []string) error {
 			autoSetupPolicy(id)
 		}
 	} else {
-		fmt.Println("  Non-interactive mode: run 'vibekey install <tool>' manually.")
+		fmt.Println("  Non-interactive mode: run 'vibevault install <tool>' manually.")
 	}
 	fmt.Println()
 
@@ -236,11 +236,11 @@ func runQuickstart(cmd *cobra.Command, args []string) error {
 
 	fmt.Println()
 	fmt.Println("Setup complete. Next:")
-	fmt.Println("  vibekey run -- npm run dev     # Run with secrets injected")
-	fmt.Println("  vibekey materialize            # Write .env.local file")
-	fmt.Println("  vibekey status                 # Check current state")
+	fmt.Println("  vibevault run -- npm run dev     # Run with secrets injected")
+	fmt.Println("  vibevault materialize            # Write .env.local file")
+	fmt.Println("  vibevault status                 # Check current state")
 	fmt.Println()
-	fmt.Println("MCP integrations can access VibeKey after installation.")
+	fmt.Println("MCP integrations can access VibeVault after installation.")
 	return nil
 }
 

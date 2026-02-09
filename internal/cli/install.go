@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Mercury0226/vibekey/internal/install"
-	"github.com/Mercury0226/vibekey/internal/project"
+	"github.com/Mercury0226/vibevault/internal/install"
+	"github.com/Mercury0226/vibevault/internal/project"
 	"github.com/spf13/cobra"
 )
 
@@ -27,7 +27,7 @@ var installCmd = &cobra.Command{
 Supported clients: cursor, claude-code, continue, cline, windsurf, zed
 Also supported: copilot (VS Code Copilot Chat)
 
-By default, if the current directory has a vibekey.toml, the install command
+By default, if the current directory has a vibevault.toml, the install command
 will also set up allow policies for the client. Use --no-auto-policy to skip.
 
 Use --dry-run to preview changes without writing. For first-time manual setup,
@@ -56,8 +56,8 @@ writing the config file.`,
 			if !activateToken && result.TokenSource != "existing" {
 				fmt.Println()
 				fmt.Println("Note: this is a dry run. The token shown above was NOT registered in your vault.")
-				fmt.Printf("To make a copied/manual config work, run:\n  vibekey install %s\n", args[0])
-				fmt.Printf("Or register the token without writing the config file:\n  vibekey install %s --dry-run --activate-token\n", args[0])
+				fmt.Printf("To make a copied/manual config work, run:\n  vibevault install %s\n", args[0])
+				fmt.Printf("Or register the token without writing the config file:\n  vibevault install %s --dry-run --activate-token\n", args[0])
 			}
 			if activateToken && result.TokenStored {
 				fmt.Println()
@@ -73,13 +73,13 @@ writing the config file.`,
 		}
 		fmt.Printf("Config: %s\n", result.ConfigPath)
 
-		// Auto-policy: if current directory has vibekey.toml, set up allow rules
+		// Auto-policy: if current directory has vibevault.toml, set up allow rules
 		if !noAutoPolicy {
 			autoSetupPolicy(args[0])
 		}
 
 		fmt.Println()
-		fmt.Printf("Restart %s to activate the VibeKey MCP server.\n", result.Client)
+		fmt.Printf("Restart %s to activate the VibeVault MCP server.\n", result.Client)
 		return nil
 	},
 }
@@ -91,7 +91,7 @@ func autoSetupPolicy(clientID string) {
 		return
 	}
 
-	// Only auto-configure if vibekey.toml exists
+	// Only auto-configure if vibevault.toml exists
 	_, _, err = project.LoadConfigFromDir(dir)
 	if err != nil {
 		return
@@ -132,8 +132,8 @@ var installListCmd = &cobra.Command{
 			fmt.Printf("%-15s %-50s\n", c.ID, c.ConfigPath)
 		}
 		fmt.Println()
-		fmt.Println("Install with: vibekey install <id>")
-		fmt.Println("Preview with: vibekey install <id> --dry-run")
+		fmt.Println("Install with: vibevault install <id>")
+		fmt.Println("Preview with: vibevault install <id> --dry-run")
 		return nil
 	},
 }

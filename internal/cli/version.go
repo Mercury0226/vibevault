@@ -20,6 +20,10 @@ var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print the version",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("vibekey %s (%s)\n", Version, Commit)
+		name := "vibevault"
+		if LegacyMode {
+			name = "vibekey"
+		}
+		fmt.Printf("%s %s (%s)\n", name, Version, Commit)
 	},
 }

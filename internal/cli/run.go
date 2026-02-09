@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/project"
+	"github.com/Mercury0226/vibevault/internal/project"
 	"github.com/spf13/cobra"
 )
 
@@ -46,7 +46,7 @@ var runCmd = &cobra.Command{
 		}
 
 		if len(cmdArgs) == 0 {
-			return fmt.Errorf("no command specified\n\nUsage: vibekey run [--unlock] -- <command> [args...]")
+			return fmt.Errorf("no command specified\n\nUsage: vibevault run [--unlock] -- <command> [args...]")
 		}
 
 		dir, err := os.Getwd()
@@ -90,7 +90,7 @@ var runCmd = &cobra.Command{
 		child.Stdout = os.Stdout
 		child.Stderr = os.Stderr
 
-		fmt.Fprintf(os.Stderr, "[vibekey] Injected %d env vars: %s\n", len(varNames), strings.Join(varNames, ", "))
+		fmt.Fprintf(os.Stderr, "[vibevault] Injected %d env vars: %s\n", len(varNames), strings.Join(varNames, ", "))
 
 		if err := child.Run(); err != nil {
 			if exitErr, ok := err.(*exec.ExitError); ok {

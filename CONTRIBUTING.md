@@ -1,6 +1,6 @@
-# Contributing to VibeKey
+# Contributing to VibeVault
 
-Thank you for considering contributing to VibeKey! This guide will help you get started.
+Thank you for considering contributing to VibeVault! This guide will help you get started.
 
 ## Table of Contents
 
@@ -35,8 +35,8 @@ Thank you for considering contributing to VibeKey! This guide will help you get 
 ### Build and Test
 
 ```bash
-git clone https://github.com/<your-username>/vibekey.git
-cd vibekey
+git clone https://github.com/<your-username>/vibevault.git
+cd vibevault
 go mod tidy
 make build   # Build the binary
 make test    # Run all tests
@@ -63,8 +63,8 @@ make coverage   # Opens coverage.html
 ## Project Structure
 
 ```
-vibekey/
-├── cmd/vibekey/            CLI entry point (minimal main.go)
+vibevault/
+├── cmd/vibevault/            CLI entry point (minimal main.go)
 ├── internal/
 │   ├── cli/                Cobra command definitions (one file per command)
 │   │   ├── root.go         Root command and Execute()
@@ -86,7 +86,7 @@ vibekey/
 │   ├── mcp/                MCP server (stdio transport)
 │   │   └── server.go       Tool registration and handlers
 │   ├── project/            Project configuration
-│   │   ├── config.go       vibekey.toml parsing/writing
+│   │   ├── config.go       vibevault.toml parsing/writing
 │   │   └── ignore.go       .gitignore and AI ignore management
 │   ├── install/            AI client MCP configuration writers
 │   └── secure/             Platform-specific file permissions
@@ -102,12 +102,12 @@ vibekey/
 
 ## Architecture Overview
 
-VibeKey follows a layered architecture:
+VibeVault follows a layered architecture:
 
 ```
 CLI Commands (internal/cli/)
      │
-     ├── reads vibekey.toml ──→ Project Config (internal/project/)
+     ├── reads vibevault.toml ──→ Project Config (internal/project/)
      │
      ├── opens vault ─────────→ Vault Store (internal/vault/)
      │                              │
@@ -189,7 +189,7 @@ func TestNoPlaintextInOutput(t *testing.T) {
 
 ### Test Coverage
 
-We track coverage via [Codecov](https://codecov.io/gh/Mercury0226/vibekey). When adding new features, aim to include tests. The CI pipeline uploads coverage on every push to `main`.
+We track coverage via [Codecov](https://codecov.io/gh/Mercury0226/vibevault). When adding new features, aim to include tests. The CI pipeline uploads coverage on every push to `main`.
 
 ## Code Style
 
@@ -234,8 +234,8 @@ If your PR touches any file in `internal/vault/`, `internal/mcp/`, or `internal/
 
 ## Finding Things to Work On
 
-- **[Good First Issues](https://github.com/Mercury0226/vibekey/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** — Beginner-friendly tasks with clear scope
-- **[Help Wanted](https://github.com/Mercury0226/vibekey/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)** — Issues where community help is appreciated
+- **[Good First Issues](https://github.com/Mercury0226/vibevault/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)** — Beginner-friendly tasks with clear scope
+- **[Help Wanted](https://github.com/Mercury0226/vibevault/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)** — Issues where community help is appreciated
 - **Testing** — More test coverage, especially for CLI commands and MCP server
 - **Platform support** — Test and fix issues on macOS and Linux
 - **New AI tool support** — Add install support for new MCP-compatible tools

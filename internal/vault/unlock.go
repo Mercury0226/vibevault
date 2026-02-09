@@ -8,7 +8,7 @@ import (
 )
 
 // ErrUnlockRequired indicates that a sensitive operation requires an active unlock session.
-var ErrUnlockRequired = errors.New("vault is locked; run 'vibekey unlock --ttl 1h'")
+var ErrUnlockRequired = errors.New("vault is locked; run 'vibevault unlock --ttl 1h'")
 
 // CreateUnlockSession creates a time-limited unlock session.
 func (s *Store) CreateUnlockSession(ttl time.Duration) error {

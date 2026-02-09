@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/secure"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/secure"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"gopkg.in/yaml.v3"
 )
 
@@ -32,8 +32,8 @@ type MCPServerConfig struct {
 	Env     map[string]string `json:"env,omitempty"`
 }
 
-// GetVibeKeyBinary returns the absolute path of the vibekey binary.
-func GetVibeKeyBinary() (string, error) {
+// GetBinary returns the absolute path of the vibevault (or vibekey) binary.
+func GetBinary() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", fmt.Errorf("get executable path: %w", err)
@@ -181,7 +181,7 @@ func InstallWithOptions(clientID string, opts InstallOptions) (*InstallResult, e
 		return nil, err
 	}
 
-	vibekeyBin, err := GetVibeKeyBinary()
+	binaryPath, err := GetBinary()
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func InstallWithOptions(clientID string, opts InstallOptions) (*InstallResult, e
 	}
 
 	useEnv := client.Format != "json-settings"
-	serverEntry := buildMcpServerConfig(vibekeyBin, client.ID, token, useEnv)
+	serverEntry := buildMcpServerConfig(binaryPath, client.ID, token, useEnv)
 
 	var res *InstallResult
 	var err2 error
@@ -266,7 +266,7 @@ func InstallJSONAt(configPath string, serverEntry MCPServerConfig, dryRun bool) 
 	data, err := os.ReadFile(configPath)
 	if err == nil {
 		if jsonErr := json.Unmarshal(data, &config); jsonErr != nil {
-			return nil, "", fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibekey install", configPath, jsonErr)
+			return nil, "", fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibevault install", configPath, jsonErr)
 		}
 	} else {
 		config = make(map[string]interface{})
@@ -277,7 +277,9 @@ func InstallJSONAt(configPath string, serverEntry MCPServerConfig, dryRun bool) 
 	if !ok {
 		servers = make(map[string]interface{})
 	}
-	servers["vibekey"] = serverEntry
+	// Remove legacy "vibekey" entry if present to avoid duplicates.
+	delete(servers, "vibekey")
+	servers["vibevault"] = serverEntry
 	config["mcpServers"] = servers
 
 	output, err := json.MarshalIndent(config, "", "  ")
@@ -303,7 +305,7 @@ func InstallJSONAt(configPath string, serverEntry MCPServerConfig, dryRun bool) 
 }
 
 // InstallContinueYAMLAt is the core Continue YAML installer, testable with an explicit path.
-// It properly parses the existing config.yaml, upserts the vibekey entry in the
+// It properly parses the existing config.yaml, upserts the vibevault entry in the
 // mcpServers list (avoiding duplicate keys), and writes the result back.
 func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRun bool) (*InstallResult, string, error) {
 	result := &InstallResult{ConfigPath: configPath}
@@ -313,7 +315,7 @@ func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRu
 	data, readErr := os.ReadFile(configPath)
 	if readErr == nil && len(data) > 0 {
 		if err := yaml.Unmarshal(data, &root); err != nil {
-			return nil, "", fmt.Errorf("existing config at %s is not valid YAML: %w\nPlease fix or remove it before running vibekey install", configPath, err)
+			return nil, "", fmt.Errorf("existing config at %s is not valid YAML: %w\nPlease fix or remove it before running vibevault install", configPath, err)
 		}
 	}
 
@@ -341,28 +343,28 @@ func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRu
 		mcpServersNode = valNode
 	}
 
-	// Upsert: remove any existing vibekey entry
+	// Upsert: remove any existing vibevault/vibekey entry
 	var filtered []*yaml.Node
 	for _, item := range mcpServersNode.Content {
 		if item.Kind == yaml.MappingNode {
-			isVibeKey := false
+			isOurs := false
 			for j := 0; j < len(item.Content)-1; j += 2 {
-				if item.Content[j].Value == "name" && item.Content[j+1].Value == "vibekey" {
-					isVibeKey = true
+				if item.Content[j].Value == "name" && (item.Content[j+1].Value == "vibevault" || item.Content[j+1].Value == "vibekey") {
+					isOurs = true
 					break
 				}
 			}
-			if isVibeKey {
+			if isOurs {
 				continue
 			}
 		}
 		filtered = append(filtered, item)
 	}
 
-	// Build vibekey entry node
-	vibekeyEntry := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
+	// Build vibevault entry node
+	serverNode := &yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{
 		{Kind: yaml.ScalarNode, Value: "name"},
-		{Kind: yaml.ScalarNode, Value: "vibekey"},
+		{Kind: yaml.ScalarNode, Value: "vibevault"},
 		{Kind: yaml.ScalarNode, Value: "command"},
 		{Kind: yaml.ScalarNode, Value: serverEntry.Command},
 		{Kind: yaml.ScalarNode, Value: "args"},
@@ -372,9 +374,9 @@ func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRu
 	}}
 	if len(serverEntry.Args) > 0 {
 		// Find the "args" sequence node by field name instead of hard-coded index
-		for i := 0; i < len(vibekeyEntry.Content)-1; i += 2 {
-			if vibekeyEntry.Content[i].Value == "args" {
-				argsNode := vibekeyEntry.Content[i+1]
+		for i := 0; i < len(serverNode.Content)-1; i += 2 {
+			if serverNode.Content[i].Value == "args" {
+				argsNode := serverNode.Content[i+1]
 				argsNode.Content = nil
 				for _, arg := range serverEntry.Args {
 					argsNode.Content = append(argsNode.Content, &yaml.Node{
@@ -387,12 +389,12 @@ func InstallContinueYAMLAt(configPath string, serverEntry MCPServerConfig, dryRu
 		}
 	}
 	if len(serverEntry.Env) > 0 {
-		vibekeyEntry.Content = append(vibekeyEntry.Content,
+		serverNode.Content = append(serverNode.Content,
 			&yaml.Node{Kind: yaml.ScalarNode, Value: "env"},
 			mapToYAMLNode(serverEntry.Env),
 		)
 	}
-	filtered = append(filtered, vibekeyEntry)
+	filtered = append(filtered, serverNode)
 	mcpServersNode.Content = filtered
 
 	out, err := yaml.Marshal(&root)
@@ -439,7 +441,7 @@ func installVSCodeMcpJSON(client *ClientInfo, serverEntry MCPServerConfig, dryRu
 	data, err := os.ReadFile(client.ConfigPath)
 	if err == nil {
 		if jsonErr := json.Unmarshal(data, &config); jsonErr != nil {
-			return nil, fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibekey install", client.ConfigPath, jsonErr)
+			return nil, fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibevault install", client.ConfigPath, jsonErr)
 		}
 	} else {
 		config = make(map[string]interface{})
@@ -450,7 +452,8 @@ func installVSCodeMcpJSON(client *ClientInfo, serverEntry MCPServerConfig, dryRu
 	if !ok {
 		servers = make(map[string]interface{})
 	}
-	servers["vibekey"] = map[string]interface{}{
+	delete(servers, "vibekey") // remove legacy entry
+	servers["vibevault"] = map[string]interface{}{
 		"type":    "stdio",
 		"command": serverEntry.Command,
 		"args":    serverEntry.Args,
@@ -488,7 +491,7 @@ func installZedSettings(client *ClientInfo, serverEntry MCPServerConfig, dryRun 
 	data, err := os.ReadFile(client.ConfigPath)
 	if err == nil {
 		if jsonErr := json.Unmarshal(data, &config); jsonErr != nil {
-			return nil, fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibekey install", client.ConfigPath, jsonErr)
+			return nil, fmt.Errorf("existing config at %s is not valid JSON: %w\nPlease fix or remove it before running vibevault install", client.ConfigPath, jsonErr)
 		}
 	} else {
 		config = make(map[string]interface{})
@@ -499,7 +502,8 @@ func installZedSettings(client *ClientInfo, serverEntry MCPServerConfig, dryRun 
 	if !ok {
 		contextServers = make(map[string]interface{})
 	}
-	contextServers["vibekey"] = map[string]interface{}{
+	delete(contextServers, "vibekey") // remove legacy entry
+	contextServers["vibevault"] = map[string]interface{}{
 		"command":  map[string]interface{}{"path": serverEntry.Command, "args": serverEntry.Args},
 		"settings": map[string]interface{}{},
 	}
@@ -536,18 +540,18 @@ func installContinueYAML(client *ClientInfo, serverEntry MCPServerConfig, dryRun
 	return r, nil
 }
 
-func buildMcpServerConfig(vibekeyBin, clientID, token string, useEnv bool) MCPServerConfig {
+func buildMcpServerConfig(binaryPath, clientID, token string, useEnv bool) MCPServerConfig {
 	args := []string{"mcp-server", "--client", clientID}
 	env := map[string]string{}
 	if useEnv {
-		envVar := "VIBEKEY_MCP_TOKEN"
+		envVar := "VIBEVAULT_MCP_TOKEN"
 		args = append(args, "--token-env", envVar)
 		env[envVar] = token
 	} else {
 		args = append(args, "--token", token)
 	}
 	return MCPServerConfig{
-		Command: vibekeyBin,
+		Command: binaryPath,
 		Args:    args,
 		Env:     env,
 	}
@@ -618,7 +622,11 @@ func extractTokenFromJSONServers(data []byte, serversKey string) (string, bool, 
 	if !ok {
 		return "", false, nil
 	}
-	entry, ok := servers["vibekey"].(map[string]interface{})
+	// Try new key first, then legacy.
+	entry, ok := servers["vibevault"].(map[string]interface{})
+	if !ok {
+		entry, ok = servers["vibekey"].(map[string]interface{})
+	}
 	if !ok {
 		return "", false, nil
 	}
@@ -641,7 +649,10 @@ func extractTokenFromZedSettings(data []byte) (string, bool, error) {
 	if !ok {
 		return "", false, nil
 	}
-	entry, ok := contextServers["vibekey"].(map[string]interface{})
+	entry, ok := contextServers["vibevault"].(map[string]interface{})
+	if !ok {
+		entry, ok = contextServers["vibekey"].(map[string]interface{})
+	}
 	if !ok {
 		return "", false, nil
 	}
@@ -699,7 +710,7 @@ func extractTokenFromContinueYAML(data []byte) (string, bool, error) {
 				envNode = item.Content[j+1]
 			}
 		}
-		if name != "vibekey" {
+		if name != "vibevault" && name != "vibekey" {
 			continue
 		}
 
@@ -726,7 +737,7 @@ func extractTokenFromContinueYAML(data []byte) (string, bool, error) {
 }
 
 func findToken(args []string, env map[string]string) string {
-	tokenEnv := "VIBEKEY_MCP_TOKEN"
+	tokenEnv := "VIBEVAULT_MCP_TOKEN"
 	for i := 0; i < len(args); i++ {
 		if args[i] == "--token-env" && i+1 < len(args) && strings.TrimSpace(args[i+1]) != "" {
 			tokenEnv = args[i+1]
@@ -737,6 +748,7 @@ func findToken(args []string, env map[string]string) string {
 		if v := strings.TrimSpace(env[tokenEnv]); v != "" {
 			return v
 		}
+		// Fallback: legacy env var name
 		if v := strings.TrimSpace(env["VIBEKEY_MCP_TOKEN"]); v != "" {
 			return v
 		}

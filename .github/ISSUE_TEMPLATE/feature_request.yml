@@ -34,7 +34,7 @@ body:
     id: area
     attributes:
       label: Area
-      description: Which part of VibeKey does this relate to?
+      description: Which part of VibeVault does this relate to?
       options:
         - CLI commands
         - MCP server

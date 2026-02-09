@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 )
 
 func TestCliNoPlaintextInOutputs(t *testing.T) {

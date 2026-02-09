@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# VibeKey installer -- downloads the latest release from GitHub.
-# Usage: curl -sSf https://raw.githubusercontent.com/Mercury0226/vibekey/main/install.sh | bash
+# VibeVault installer -- downloads the latest release from GitHub.
+# Usage: curl -sSf https://raw.githubusercontent.com/Mercury0226/vibevault/main/install.sh | bash
 set -euo pipefail
 
-REPO="Mercury0226/vibekey"
+REPO="Mercury0226/vibevault"
 INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
 
 # Detect OS and arch
@@ -30,11 +30,11 @@ if [ -z "$TAG" ]; then
 fi
 VERSION="${TAG#v}"
 
-FILENAME="vibekey_${VERSION}_${OS}_${ARCH}.tar.gz"
+FILENAME="vibevault_${VERSION}_${OS}_${ARCH}.tar.gz"
 URL="https://github.com/${REPO}/releases/download/${TAG}/${FILENAME}"
 CHECKSUM_URL="https://github.com/${REPO}/releases/download/${TAG}/checksums.txt"
 
-echo "Downloading vibekey ${VERSION} for ${OS}/${ARCH}..."
+echo "Downloading vibevault ${VERSION} for ${OS}/${ARCH}..."
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
@@ -60,18 +60,21 @@ tar -xzf "${TMP}/${FILENAME}" -C "$TMP"
 
 # Install
 if [ -w "$INSTALL_DIR" ]; then
-  mv "${TMP}/vibekey" "${INSTALL_DIR}/vibekey"
+  mv "${TMP}/vibevault" "${INSTALL_DIR}/vibevault"
 else
   echo "Installing to ${INSTALL_DIR} (requires sudo)..."
-  sudo mv "${TMP}/vibekey" "${INSTALL_DIR}/vibekey"
+  sudo mv "${TMP}/vibevault" "${INSTALL_DIR}/vibevault"
 fi
 
-chmod +x "${INSTALL_DIR}/vibekey"
+chmod +x "${INSTALL_DIR}/vibevault"
+
+# Create backward-compat symlink: vibekey → vibevault
+ln -sf "${INSTALL_DIR}/vibevault" "${INSTALL_DIR}/vibekey"
 
 echo ""
-echo "vibekey ${VERSION} installed to ${INSTALL_DIR}/vibekey"
+echo "vibevault ${VERSION} installed to ${INSTALL_DIR}/vibevault"
 echo ""
 echo "Get started:"
-echo "  vibekey add openai.api_key      # Add a key (auto-init, auto-profile, auto-link)"
-echo "  vibekey install cursor           # Set up MCP in your AI tool"
-echo "  vibekey run -- npm run dev       # Run with secrets injected"
+echo "  vibevault add openai.api_key      # Add a key (auto-init, auto-profile, auto-link)"
+echo "  vibevault install cursor           # Set up MCP in your AI tool"
+echo "  vibevault run -- npm run dev       # Run with secrets injected"

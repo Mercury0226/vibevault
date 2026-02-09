@@ -118,7 +118,7 @@ func ensureIgnoreFile(path string, entries []string) (bool, error) {
 	if len(content) > 0 && content[len(content)-1] != '\n' {
 		fmt.Fprintln(f)
 	}
-	fmt.Fprintln(f, "# Added by vibekey")
+	fmt.Fprintln(f, "# Added by vibevault")
 	for _, entry := range missing {
 		fmt.Fprintln(f, entry)
 	}

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"runtime"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -48,9 +48,9 @@ var initCmd = &cobra.Command{
 		fmt.Println("  Encryption: AES-256-GCM")
 		fmt.Println()
 		fmt.Println("Next steps:")
-		fmt.Println("  vibekey set openai.api_key        # Store a secret")
-		fmt.Println("  vibekey profile create fullstack   # Create a profile")
-		fmt.Println("  vibekey install cursor             # Set up MCP server")
+		fmt.Println("  vibevault set openai.api_key        # Store a secret")
+		fmt.Println("  vibevault profile create fullstack   # Create a profile")
+		fmt.Println("  vibevault install cursor             # Set up MCP server")
 		return nil
 	},
 }

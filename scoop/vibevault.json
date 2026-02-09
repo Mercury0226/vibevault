@@ -1,0 +1,38 @@
+{
+  "version": "0.1.0",
+  "description": "Centralized API key manager for AI coding tools",
+  "homepage": "https://github.com/Mercury0226/vibevault",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Mercury0226/vibevault/releases/download/v0.1.0/vibevault_0.1.0_windows_amd64.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "arm64": {
+      "url": "https://github.com/Mercury0226/vibevault/releases/download/v0.1.0/vibevault_0.1.0_windows_arm64.zip",
+      "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "bin": "vibevault.exe",
+  "checkver": {
+    "github": "https://github.com/Mercury0226/vibevault"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Mercury0226/vibevault/releases/download/v$version/vibevault_$version_windows_amd64.zip",
+        "hash": {
+          "url": "https://github.com/Mercury0226/vibevault/releases/download/v$version/checksums.txt",
+          "regex": "([a-fA-F0-9]{64})\\s+vibevault_$version_windows_amd64\\.zip"
+        }
+      },
+      "arm64": {
+        "url": "https://github.com/Mercury0226/vibevault/releases/download/v$version/vibevault_$version_windows_arm64.zip",
+        "hash": {
+          "url": "https://github.com/Mercury0226/vibevault/releases/download/v$version/checksums.txt",
+          "regex": "([a-fA-F0-9]{64})\\s+vibevault_$version_windows_arm64\\.zip"
+        }
+      }
+    }
+  }
+}

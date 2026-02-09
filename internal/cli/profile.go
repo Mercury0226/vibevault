@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -49,7 +49,7 @@ var profileCreateCmd = &cobra.Command{
 		}
 		fmt.Printf("Profile created: %s\n", args[0])
 		fmt.Printf("\nAdd secrets to it:\n")
-		fmt.Printf("  vibekey profile add %s openai.api_key --env OPENAI_API_KEY\n", args[0])
+		fmt.Printf("  vibevault profile add %s openai.api_key --env OPENAI_API_KEY\n", args[0])
 		return nil
 	},
 }
@@ -128,7 +128,7 @@ var profileListCmd = &cobra.Command{
 		}
 
 		if len(profiles) == 0 {
-			fmt.Println("No profiles yet. Use 'vibekey profile create <name>' to create one.")
+			fmt.Println("No profiles yet. Use 'vibevault profile create <name>' to create one.")
 			return nil
 		}
 

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/secure"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/secure"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +37,7 @@ var ciCmd = &cobra.Command{
 	Short: "CI helpers (inject secrets from encrypted backups without OS keyring)",
 	Long: `CI helpers for environments where OS keyrings are unavailable (e.g., GitHub Actions runners).
 
-These commands decrypt an encrypted VibeKey backup (.vkb) in-memory, open a temporary vault using
+These commands decrypt an encrypted VibeVault backup (.vkb) in-memory, open a temporary vault using
 the embedded master key, create a short unlock session, and then export or inject secrets.
 
 No secret values are printed by default.`,
@@ -48,10 +48,10 @@ var ciExportCmd = &cobra.Command{
 	Short: "Export secrets from a backup to CI environment",
 	Long: `Export secrets for the current project from an encrypted backup file.
 
-By default, secrets are resolved from vibekey.toml (profiles + overrides + extra_secrets).
+By default, secrets are resolved from vibevault.toml (profiles + overrides + extra_secrets).
 
 Recommended for GitHub Actions:
-  vibekey ci export --backup .vibekey-backup.vkb --password-env VIBEKEY_BACKUP_PASSWORD --github-env`,
+  vibevault ci export --backup .vibevault-backup.vkb --password-env VIBEVAULT_BACKUP_PASSWORD --github-env`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		projectRoot, backupPath, pw, profiles, err := readCiInputs(cmd)
 		if err != nil {
@@ -93,11 +93,11 @@ Recommended for GitHub Actions:
 			if err := writeDotenv(outPath, envValues); err != nil {
 				return err
 			}
-			fmt.Fprintf(os.Stderr, "[vibekey] Wrote %d variables to %s\n", len(envValues), dotenv)
+			fmt.Fprintf(os.Stderr, "[vibevault] Wrote %d variables to %s\n", len(envValues), dotenv)
 		}
 
 		store.LogAudit("ci_export", "ci", projectRoot, varNames)
-		fmt.Fprintf(os.Stderr, "[vibekey] Exported %d env vars\n", len(envValues))
+		fmt.Fprintf(os.Stderr, "[vibevault] Exported %d env vars\n", len(envValues))
 		return nil
 	},
 }
@@ -143,9 +143,9 @@ var ciRunCmd = &cobra.Command{
 
 		if printVars {
 			sort.Strings(varNames)
-			fmt.Fprintf(os.Stderr, "[vibekey] Injected %d env vars: %s\n", len(varNames), strings.Join(varNames, ", "))
+			fmt.Fprintf(os.Stderr, "[vibevault] Injected %d env vars: %s\n", len(varNames), strings.Join(varNames, ", "))
 		} else {
-			fmt.Fprintf(os.Stderr, "[vibekey] Injected %d env vars\n", len(varNames))
+			fmt.Fprintf(os.Stderr, "[vibevault] Injected %d env vars\n", len(varNames))
 		}
 
 		if err := child.Run(); err != nil {
@@ -160,10 +160,10 @@ var ciRunCmd = &cobra.Command{
 
 func addCiCommonFlags(cmd *cobra.Command) {
 	cmd.Flags().String("backup", "", "Path to encrypted backup file (.vkb)")
-	cmd.Flags().String("password-env", "VIBEKEY_BACKUP_PASSWORD", "Environment variable containing the backup password")
+	cmd.Flags().String("password-env", "VIBEVAULT_BACKUP_PASSWORD", "Environment variable containing the backup password")
 	cmd.Flags().Bool("password-stdin", false, "Read backup password from stdin")
 	cmd.Flags().String("project-root", "", "Project root (defaults to current working directory)")
-	cmd.Flags().String("profiles", "", "Comma-separated profile names to resolve instead of vibekey.toml")
+	cmd.Flags().String("profiles", "", "Comma-separated profile names to resolve instead of vibevault.toml")
 
 	_ = cmd.MarkFlagRequired("backup")
 }
@@ -221,7 +221,7 @@ func readPasswordForCI(fromStdin bool, envName string) (string, error) {
 	}
 
 	if strings.TrimSpace(envName) == "" {
-		envName = "VIBEKEY_BACKUP_PASSWORD"
+		envName = "VIBEVAULT_BACKUP_PASSWORD"
 	}
 	pw := strings.TrimSpace(os.Getenv(envName))
 	if pw == "" {
@@ -244,7 +244,7 @@ func openTempStoreFromBackup(backupPath string, password string) (*vault.Store, 
 		return nil, nil, fmt.Errorf("decrypt backup failed (wrong password?): %w", err)
 	}
 
-	tmp, err := os.CreateTemp("", "vibekey-ci-*.db")
+	tmp, err := os.CreateTemp("", "vibevault-ci-*.db")
 	if err != nil {
 		return nil, nil, fmt.Errorf("create temp vault db: %w", err)
 	}
@@ -355,7 +355,7 @@ func writeDotenv(path string, env map[string]string) error {
 func randomDelimiter() (string, error) {
 	b := make([]byte, 12)
 	if _, err := rand.Read(b); err != nil {
-		return fmt.Sprintf("VIBEKEY_%d", time.Now().UnixNano()), err
+		return fmt.Sprintf("VIBEVAULT_%d", time.Now().UnixNano()), err
 	}
-	return "VIBEKEY_" + base64.RawStdEncoding.EncodeToString(b), nil
+	return "VIBEVAULT_" + base64.RawStdEncoding.EncodeToString(b), nil
 }

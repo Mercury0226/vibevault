@@ -10,8 +10,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: VibeKey Version
-      description: "Output of `vibekey version`"
+      label: VibeVault Version
+      description: "Output of `vibevault version`"
       placeholder: "v0.1.0 (abc1234)"
     validations:
       required: true

@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -18,8 +18,8 @@ func init() {
 
 var linkCmd = &cobra.Command{
 	Use:   "link",
-	Short: "Link profiles to the current project (creates vibekey.toml)",
-	Long: `Creates or updates vibekey.toml in the current directory.
+	Short: "Link profiles to the current project (creates vibevault.toml)",
+	Long: `Creates or updates vibevault.toml in the current directory.
 This file declares which profiles the project uses and is safe to commit.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		profilesFlag, _ := cmd.Flags().GetString("profiles")
@@ -75,8 +75,8 @@ This file declares which profiles the project uses and is safe to commit.`,
 		fmt.Printf("Linked profiles: %s\n", strings.Join(profileNames, ", "))
 		fmt.Println()
 		fmt.Println("Now you can:")
-		fmt.Println("  vibekey run -- npm run dev      # inject env vars into process")
-		fmt.Println("  vibekey materialize              # write .env.local")
+		fmt.Println("  vibevault run -- npm run dev      # inject env vars into process")
+		fmt.Println("  vibevault materialize              # write .env.local")
 		return nil
 	},
 }

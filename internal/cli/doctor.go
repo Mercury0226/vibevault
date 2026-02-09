@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/install"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/install"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -24,7 +24,7 @@ var doctorCmd = &cobra.Command{
   - OS keyring access
   - Database integrity (PRAGMA integrity_check)
   - MCP server installation status for all supported AI tools
-  - Project vibekey.toml validity
+  - Project vibevault.toml validity
   - Profile references to secrets
   - Audit log HMAC chain integrity
   - File permissions
@@ -33,8 +33,8 @@ Use this to troubleshoot issues or verify your setup is correct.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dir, _ := os.Getwd()
 
-		fmt.Println("VibeKey Doctor")
-		fmt.Println("==============")
+		fmt.Println("VibeVault Doctor")
+		fmt.Println("================")
 		fmt.Println()
 
 		report := vault.RunDiagnostics(dir)
@@ -66,7 +66,7 @@ Use this to troubleshoot issues or verify your setup is correct.`,
 		if hasIssues {
 			fmt.Println("Some issues were found. See fix suggestions above.")
 		} else {
-			fmt.Println("All checks passed! Your VibeKey setup is healthy.")
+			fmt.Println("All checks passed! Your VibeVault setup is healthy.")
 		}
 
 		return nil
@@ -84,20 +84,20 @@ func addMCPChecks(report *vault.DiagnosticReport) {
 		if err != nil {
 			report.AddResult(fmt.Sprintf("MCP: %s", c.Name), "warning",
 				"not installed",
-				fmt.Sprintf("vibekey install %s", c.ID))
+				fmt.Sprintf("vibevault install %s", c.ID))
 			continue
 		}
-		if hasVibekeyEntry(data, c.Format) {
+		if hasServerEntry(data, c.Format) {
 			report.AddResult(fmt.Sprintf("MCP: %s", c.Name), "ok", "installed", "")
 		} else {
 			report.AddResult(fmt.Sprintf("MCP: %s", c.Name), "warning",
-				"config exists but vibekey entry not found",
-				fmt.Sprintf("vibekey install %s", c.ID))
+				"config exists but vibevault entry not found",
+				fmt.Sprintf("vibevault install %s", c.ID))
 		}
 	}
 }
 
-func hasVibekeyEntry(data []byte, format string) bool {
+func hasServerEntry(data []byte, format string) bool {
 	switch format {
 	case "json-mcpServers":
 		var config map[string]interface{}
@@ -108,7 +108,10 @@ func hasVibekeyEntry(data []byte, format string) bool {
 		if !ok {
 			return false
 		}
-		_, exists := servers["vibekey"]
+		_, exists := servers["vibevault"]
+		if !exists {
+			_, exists = servers["vibekey"] // backward compat
+		}
 		return exists
 	case "json-settings":
 		var config map[string]interface{}
@@ -119,10 +122,13 @@ func hasVibekeyEntry(data []byte, format string) bool {
 		if !ok {
 			return false
 		}
-		_, exists := servers["vibekey"]
+		_, exists := servers["vibevault"]
+		if !exists {
+			_, exists = servers["vibekey"] // backward compat
+		}
 		return exists
 	case "yaml":
-		return strings.Contains(string(data), "vibekey")
+		return strings.Contains(string(data), "vibevault") || strings.Contains(string(data), "vibekey")
 	}
 	return false
 }

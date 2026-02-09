@@ -103,7 +103,7 @@ func (r *DiagnosticReport) checkVault() {
 		return
 	}
 	if !exists {
-		r.add("Vault", "error", "not initialized", "vibekey init")
+		r.add("Vault", "error", "not initialized", "vibevault init")
 		return
 	}
 
@@ -120,7 +120,7 @@ func (r *DiagnosticReport) checkVault() {
 
 	store, err := OpenStore()
 	if err != nil {
-		r.add("Vault", "error", fmt.Sprintf("open failed: %v", err), "vibekey init")
+		r.add("Vault", "error", fmt.Sprintf("open failed: %v", err), "vibevault init")
 		return
 	}
 	defer store.Close()
@@ -136,7 +136,7 @@ func (r *DiagnosticReport) checkVault() {
 func (r *DiagnosticReport) checkKeyring() {
 	_, err := GetMasterKey()
 	if err != nil {
-		r.add("Keyring", "error", fmt.Sprintf("access failed: %v", err), "vibekey init")
+		r.add("Keyring", "error", fmt.Sprintf("access failed: %v", err), "vibevault init")
 		return
 	}
 	r.add("Keyring", "ok", "master key accessible", "")
@@ -160,24 +160,28 @@ func (r *DiagnosticReport) checkDBIntegrity(store *Store) {
 		return
 	}
 	if result != "ok" {
-		r.add("DB integrity", "error", fmt.Sprintf("integrity issue: %s", result), "vibekey backup && vibekey restore")
+		r.add("DB integrity", "error", fmt.Sprintf("integrity issue: %s", result), "vibevault backup && vibevault restore")
 		return
 	}
 	r.add("DB integrity", "ok", "passed", "")
 }
 
 func (r *DiagnosticReport) checkProjectConfig(projectRoot string) {
-	configPath := filepath.Join(projectRoot, "vibekey.toml")
+	configPath := filepath.Join(projectRoot, "vibevault.toml")
 	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		r.add("Project", "warning", "no vibekey.toml found", "vibekey link --profiles <name>")
-		return
+		// Fall back to legacy config name
+		configPath = filepath.Join(projectRoot, "vibekey.toml")
+		if _, err := os.Stat(configPath); os.IsNotExist(err) {
+			r.add("Project", "warning", "no vibevault.toml found", "vibevault link --profiles <name>")
+			return
+		}
 	}
 
 	if _, err := os.ReadFile(configPath); err != nil {
 		r.add("Project", "error", fmt.Sprintf("read failed: %v", err), "")
 		return
 	}
-	r.add("Project", "ok", fmt.Sprintf("vibekey.toml found at %s", configPath), "")
+	r.add("Project", "ok", fmt.Sprintf("config found at %s", configPath), "")
 }
 
 // checkProfileReferences verifies each profile entry points to an existing secret.
@@ -211,7 +215,7 @@ func (r *DiagnosticReport) checkProfileReferences(store *Store) {
 	}
 
 	if len(warnings) > 0 {
-		r.add("Secrets", "warning", strings.Join(warnings, "; "), "vibekey set <missing_secret>")
+		r.add("Secrets", "warning", strings.Join(warnings, "; "), "vibevault set <missing_secret>")
 	} else {
 		r.add("Secrets", "ok", "all profile references valid", "")
 	}

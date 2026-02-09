@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -37,7 +37,7 @@ var unlockCmd = &cobra.Command{
 
 		fmt.Printf("Unlocked for %s (until %s)\n", ttl, time.Now().Add(ttl).Format("15:04:05"))
 		fmt.Println("Sensitive operations (materialize/inject/run) are now available.")
-		fmt.Println("Run 'vibekey lock' to revoke early.")
+		fmt.Println("Run 'vibevault lock' to revoke early.")
 		return nil
 	},
 }

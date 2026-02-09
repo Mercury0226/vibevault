@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"golang.org/x/term"
 )
 
@@ -28,7 +28,7 @@ func ensureUnlocked(store *vault.Store, inlineUnlock bool) error {
 		if err := store.CreateUnlockSession(defaultInlineUnlockTTL); err != nil {
 			return fmt.Errorf("auto-unlock: %w", err)
 		}
-		fmt.Fprintf(os.Stderr, "[vibekey] Auto-unlocked for %s\n", defaultInlineUnlockTTL)
+		fmt.Fprintf(os.Stderr, "[vibevault] Auto-unlocked for %s\n", defaultInlineUnlockTTL)
 		return nil
 	}
 
@@ -43,11 +43,11 @@ func ensureUnlocked(store *vault.Store, inlineUnlock bool) error {
 		if err := store.CreateUnlockSession(defaultInlineUnlockTTL); err != nil {
 			return fmt.Errorf("unlock: %w", err)
 		}
-		fmt.Fprintf(os.Stderr, "[vibekey] Unlocked for %s (until %s)\n",
+		fmt.Fprintf(os.Stderr, "[vibevault] Unlocked for %s (until %s)\n",
 			defaultInlineUnlockTTL, time.Now().Add(defaultInlineUnlockTTL).Format("15:04:05"))
 		return nil
 	}
 
 	// Non-interactive: return a clear error
-	return fmt.Errorf("vault is locked\n\nRun 'vibekey unlock --ttl 1h' first, or use --unlock flag")
+	return fmt.Errorf("vault is locked\n\nRun 'vibevault unlock --ttl 1h' first, or use --unlock flag")
 }

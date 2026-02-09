@@ -3,7 +3,7 @@
 ## Automatic Setup
 
 ```bash
-vibekey install continue
+vibevault install continue
 # Restart VS Code / Continue to activate
 ```
 
@@ -12,26 +12,26 @@ This appends the MCP server configuration to `~/.continue/config.yaml`.
 ## What Gets Written
 
 ```yaml
-# --- VibeKey MCP Server (added by vibekey install) ---
+# --- VibeVault MCP Server (added by vibevault install) ---
 mcpServers:
-  - name: vibekey
-    command: "/path/to/vibekey"
+  - name: vibevault
+    command: "/path/to/vibevault"
     args:
       - mcp-server
       - --client
       - continue
       - --token-env
-      - VIBEKEY_MCP_TOKEN
+      - VIBEVAULT_MCP_TOKEN
     env:
-      VIBEKEY_MCP_TOKEN: "<generated-token>"
+      VIBEVAULT_MCP_TOKEN: "<generated-token>"
 ```
 
 ## Token Management
 
-- Install/repair config (safe to re-run): `vibekey install continue`
-- Rotate token (replaces the old token): `vibekey install continue --rotate-token`
-- Preview token/config: `vibekey install continue --dry-run`
-- Disable: remove the `vibekey` entry from `config.yaml`
+- Install/repair config (safe to re-run): `vibevault install continue`
+- Rotate token (replaces the old token): `vibevault install continue --rotate-token`
+- Preview token/config: `vibevault install continue --dry-run`
+- Disable: remove the `vibevault` entry from `config.yaml`
 
 ## Manual Setup
 
@@ -39,27 +39,27 @@ Edit `~/.continue/config.yaml` and add under `mcpServers`:
 
 ```yaml
 mcpServers:
-  - name: vibekey
-    command: "/path/to/vibekey"
+  - name: vibevault
+    command: "/path/to/vibevault"
     args:
       - mcp-server
       - --client
       - continue
       - --token-env
-      - VIBEKEY_MCP_TOKEN
+      - VIBEVAULT_MCP_TOKEN
     env:
-      VIBEKEY_MCP_TOKEN: "<generated-token>"
+      VIBEVAULT_MCP_TOKEN: "<generated-token>"
 ```
 
-Replace `/path/to/vibekey` with the actual binary path.
+Replace `/path/to/vibevault` with the actual binary path.
 
 If you are doing a **first-time manual setup**, run:
 
 ```bash
-vibekey install continue --dry-run --activate-token
+vibevault install continue --dry-run --activate-token
 ```
 
-Then copy the generated config into `config.yaml`. If you're already installed, `vibekey install continue --dry-run` will show the current token/config.
+Then copy the generated config into `config.yaml`. If you're already installed, `vibevault install continue --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -71,7 +71,7 @@ Then copy the generated config into `config.yaml`. If you're already installed, 
 
 ## Usage in Continue
 
-After installing, VibeKey tools appear when you type `@` in Continue and select "MCP". The tools follow the same interface:
+After installing, VibeVault tools appear when you type `@` in Continue and select "MCP". The tools follow the same interface:
 
 - `profiles_list` - List profiles
 - `project_inspect` - Inspect project needs
@@ -84,7 +84,7 @@ After installing, VibeKey tools appear when you type `@` in Continue and select 
 - `audit_tail` - View audit log
 - `secrets_list` - List secret names
 
-VibeKey also exposes MCP resources and prompts (if supported by the client).
+VibeVault also exposes MCP resources and prompts (if supported by the client).
 
 ## Troubleshooting
 

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -18,7 +18,7 @@ func init() {
 	addCmd.Flags().StringP("env", "e", "", "Environment variable name (auto-inferred if omitted)")
 	addCmd.Flags().StringP("profile", "p", "default", "Profile to add the secret to")
 	addCmd.Flags().StringP("value", "v", "", "Secret value (reads interactively if omitted)")
-	addCmd.Flags().Bool("no-link", false, "Skip creating/updating vibekey.toml")
+	addCmd.Flags().Bool("no-link", false, "Skip creating/updating vibevault.toml")
 	addCmd.Flags().Bool("no-unlock", false, "Skip auto-unlock")
 }
 
@@ -30,16 +30,16 @@ var addCmd = &cobra.Command{
   1. Initializes the vault if needed (first time only)
   2. Stores the secret with encryption
   3. Creates/updates a profile entry (secret -> env var)
-  4. Creates/updates vibekey.toml for the current project
+  4. Creates/updates vibevault.toml for the current project
   5. Unlocks the vault for immediate use
 
 Secret names use dot notation: service.key_name
 
 Examples:
-  vibekey add openai.api_key                    # Interactive (reads value securely)
-  vibekey add stripe.secret_key --env STRIPE_KEY # Custom env var name
-  vibekey add supabase.url -p myapp             # Use a specific profile
-  echo "sk-xxx" | vibekey add openai.api_key    # Pipe value from stdin`,
+  vibevault add openai.api_key                    # Interactive (reads value securely)
+  vibevault add stripe.secret_key --env STRIPE_KEY # Custom env var name
+  vibevault add supabase.url -p myapp             # Use a specific profile
+  echo "sk-xxx" | vibevault add openai.api_key    # Pipe value from stdin`,
 	Args: cobra.ExactArgs(1),
 	RunE: runAdd,
 }
@@ -171,9 +171,9 @@ func runAdd(cmd *cobra.Command, args []string) error {
 		}
 
 		if _, err := project.WriteConfig(dir, cfg); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: could not write vibekey.toml: %v\n", err)
+			fmt.Fprintf(os.Stderr, "Warning: could not write vibevault.toml: %v\n", err)
 		} else {
-			fmt.Println("Linked:  vibekey.toml updated")
+			fmt.Println("Linked:  vibevault.toml updated")
 		}
 	}
 
@@ -193,8 +193,8 @@ func runAdd(cmd *cobra.Command, args []string) error {
 	// --- Next steps (minimal) ---
 	fmt.Println()
 	fmt.Println("Next:")
-	fmt.Println("  vibekey install cursor")
-	fmt.Println("  vibekey run -- <command>")
+	fmt.Println("  vibevault install cursor")
+	fmt.Println("  vibevault run -- <command>")
 
 	return nil
 }

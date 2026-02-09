@@ -1,6 +1,6 @@
 # Example: Next.js + Supabase + OpenAI
 
-This walkthrough shows how to use VibeKey with a typical fullstack project.
+This walkthrough shows how to use VibeVault with a typical fullstack project.
 
 ## 1. Add Secrets (One Time)
 
@@ -8,27 +8,27 @@ This walkthrough shows how to use VibeKey with a typical fullstack project.
 cd my-nextjs-app
 
 # Add secrets (stored encrypted; values are never echoed)
-vibekey add openai.api_key -p fullstack
-vibekey add supabase.url -p fullstack --env NEXT_PUBLIC_SUPABASE_URL
-vibekey add supabase.anon_key -p fullstack --env NEXT_PUBLIC_SUPABASE_ANON_KEY
-vibekey add supabase.service_role_key -p fullstack --env SUPABASE_SERVICE_ROLE_KEY
+vibevault add openai.api_key -p fullstack
+vibevault add supabase.url -p fullstack --env NEXT_PUBLIC_SUPABASE_URL
+vibevault add supabase.anon_key -p fullstack --env NEXT_PUBLIC_SUPABASE_ANON_KEY
+vibevault add supabase.service_role_key -p fullstack --env SUPABASE_SERVICE_ROLE_KEY
 ```
 
-This creates/updates `vibekey.toml`:
+This creates/updates `vibevault.toml`:
 
 ```toml
-# VibeKey project configuration
+# VibeVault project configuration
 # This file is safe to commit -- it contains NO secret values.
 
-[vibekey]
+[vibevault]
 profiles = ["fullstack"]
 ```
 
 ## 2. Install MCP Server (Optional)
 
 ```bash
-vibekey install cursor
-vibekey install claude-code
+vibevault install cursor
+vibevault install claude-code
 ```
 
 ## 3. Use It
@@ -36,14 +36,14 @@ vibekey install claude-code
 ### Option A: Run with injection (recommended)
 
 ```bash
-vibekey run -- npm run dev
-# [vibekey] Injected 4 env vars: OPENAI_API_KEY, NEXT_PUBLIC_SUPABASE_URL, ...
+vibevault run -- npm run dev
+# [vibevault] Injected 4 env vars: OPENAI_API_KEY, NEXT_PUBLIC_SUPABASE_URL, ...
 ```
 
 ### Option B: Materialize to .env.local
 
 ```bash
-vibekey materialize
+vibevault materialize
 # Wrote 4 variables to .env.local
 # (.gitignore updated)
 
@@ -68,7 +68,7 @@ You never need to paste a single API key.
 If a specific project uses different env var names:
 
 ```toml
-[vibekey]
+[vibevault]
 profiles = ["fullstack"]
 
 [env_overrides]
@@ -78,19 +78,19 @@ profiles = ["fullstack"]
 ## 5. Add Project-Specific Secrets
 
 ```toml
-[vibekey]
+[vibevault]
 profiles = ["fullstack"]
 
 [extra_secrets]
 "resend.api_key" = "RESEND_API_KEY"
 ```
 
-(Make sure `resend.api_key` is stored in your vault: `vibekey add resend.api_key` or `vibekey set resend.api_key`)
+(Make sure `resend.api_key` is stored in your vault: `vibevault add resend.api_key` or `vibevault set resend.api_key`)
 
 ## 6. Verify Audit Trail
 
 ```bash
-vibekey audit
+vibevault audit
 # ID  ACTION        CLIENT  PROJECT                    TIMESTAMP
 # 3   materialize   mcp     /home/user/my-nextjs-app   2025-02-08 10:30:00
 # 2   inject        cli     /home/user/my-nextjs-app   2025-02-08 10:25:00

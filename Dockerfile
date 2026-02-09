@@ -11,16 +11,16 @@ RUN go mod download
 COPY . .
 ARG VERSION=dev
 RUN CGO_ENABLED=0 go build \
-    -ldflags "-s -w -X github.com/Mercury0226/vibekey/internal/cli.Version=${VERSION}" \
-    -o /vibekey ./cmd/vibekey
+    -ldflags "-s -w -X github.com/Mercury0226/vibevault/internal/cli.Version=${VERSION}" \
+    -o /vibevault ./cmd/vibevault
 
 # Minimal runtime image
 FROM alpine:3.21
 
 RUN apk add --no-cache ca-certificates && \
-    adduser -D -h /home/vibekey vibekey
+    adduser -D -h /home/vibevault vibevault
 
-COPY --from=builder /vibekey /usr/local/bin/vibekey
+COPY --from=builder /vibevault /usr/local/bin/vibevault
 
-USER vibekey
-ENTRYPOINT ["vibekey"]
+USER vibevault
+ENTRYPOINT ["vibevault"]

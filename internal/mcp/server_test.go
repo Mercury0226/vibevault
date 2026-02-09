@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 )
 
 func setupTestHandler(t *testing.T) (*handler, *vault.Store, string) {
@@ -162,7 +162,7 @@ func TestProjectInspect_NoConfig(t *testing.T) {
 	}
 
 	if !res.IsError {
-		t.Fatal("expected error for missing vibekey.toml")
+		t.Fatal("expected error for missing vibevault.toml")
 	}
 }
 

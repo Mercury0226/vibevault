@@ -3,7 +3,7 @@
 ## Automatic Setup
 
 ```bash
-vibekey install zed
+vibevault install zed
 # Restart Zed to activate
 ```
 
@@ -14,9 +14,9 @@ This adds the MCP server to Zed's `settings.json` under `context_servers`.
 ```json
 {
   "context_servers": {
-    "vibekey": {
+    "vibevault": {
       "command": {
-        "path": "/path/to/vibekey",
+        "path": "/path/to/vibevault",
         "args": ["mcp-server", "--client", "zed", "--token", "<generated-token>"]
       },
       "settings": {}
@@ -25,16 +25,16 @@ This adds the MCP server to Zed's `settings.json` under `context_servers`.
 }
 ```
 
-> Note: `vibekey install zed` generates a per-client token. Do not remove the `--client`/`--token` args.
+> Note: `vibevault install zed` generates a per-client token. Do not remove the `--client`/`--token` args.
 
 Note: Zed uses a different format (`context_servers` with nested `command.path`) compared to other tools.
 
 ## Token Management
 
-- Install/repair config (safe to re-run): `vibekey install zed`
-- Rotate token (replaces the old token): `vibekey install zed --rotate-token`
-- Preview token/config: `vibekey install zed --dry-run`
-- Disable: remove the `vibekey` entry from `settings.json`
+- Install/repair config (safe to re-run): `vibevault install zed`
+- Rotate token (replaces the old token): `vibevault install zed --rotate-token`
+- Preview token/config: `vibevault install zed --dry-run`
+- Disable: remove the `vibevault` entry from `settings.json`
 
 ## Manual Setup
 
@@ -47,10 +47,10 @@ Or edit the settings file directly.
 If you are doing a **first-time manual setup**, run:
 
 ```bash
-vibekey install zed --dry-run --activate-token
+vibevault install zed --dry-run --activate-token
 ```
 
-Then copy the generated config into `settings.json`. If you're already installed, `vibekey install zed --dry-run` will show the current token/config.
+Then copy the generated config into `settings.json`. If you're already installed, `vibevault install zed --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -63,9 +63,9 @@ Note: Zed does not currently have a stable Windows release.
 
 ## Usage in Zed
 
-After installing, VibeKey tools are available in Zed's Agent Panel. The tools follow the same interface as other clients.
+After installing, VibeVault tools are available in Zed's Agent Panel. The tools follow the same interface as other clients.
 
-Available VibeKey MCP tools include:
+Available VibeVault MCP tools include:
 
 - `profiles_list`
 - `project_inspect`
@@ -80,15 +80,15 @@ Available VibeKey MCP tools include:
 
 ## Alternative: Zed Extension
 
-If/when VibeKey publishes a Zed extension, you can install it via:
+If/when VibeVault publishes a Zed extension, you can install it via:
 
 ```
-Zed > Extensions > Search "vibekey"
+Zed > Extensions > Search "vibevault"
 ```
 
 The extension approach auto-configures the MCP server without manual setup.
 
 ## Troubleshooting
 
-- **Tools not appearing**: Open the Agent Panel and check that vibekey is listed under context servers
+- **Tools not appearing**: Open the Agent Panel and check that vibevault is listed under context servers
 - **Settings conflict**: Ensure the JSON is valid (no trailing commas)

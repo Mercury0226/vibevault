@@ -206,7 +206,7 @@ func TestEnsureIgnoreFile_ExistingContent(t *testing.T) {
 	if !strings.Contains(content, ".env.local") {
 		t.Fatal("new entry should be added")
 	}
-	if !strings.Contains(content, "# Added by vibekey") {
-		t.Fatal("expected vibekey comment")
+	if !strings.Contains(content, "# Added by vibevault") {
+		t.Fatal("expected vibevault comment")
 	}
 }

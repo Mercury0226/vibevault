@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Zero-config `add` command**: `vibekey add <name>` auto-initializes the vault, stores the secret, creates/updates a profile with env var mapping, links to the current project, and unlocks the vault -- all in one command.
+- **Zero-config `add` command**: `vibevault add <name>` auto-initializes the vault, stores the secret, creates/updates a profile with env var mapping, links to the current project, and unlocks the vault -- all in one command.
 - **Security policy**: Added `SECURITY.md` with vulnerability reporting instructions.
 - **GoReleaser**: Added `.goreleaser.yml` for automated cross-platform builds, checksums, Homebrew tap, and Scoop bucket updates.
 - **Release workflow**: `.github/workflows/release.yml` triggers on tag push to create GitHub Releases via GoReleaser.
@@ -61,5 +61,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vault directory created with mode 0700; materialized files set to 0600.
 - Master key never written to disk or exposed as environment variable.
 
-[Unreleased]: https://github.com/Mercury0226/vibekey/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Mercury0226/vibekey/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Mercury0226/vibevault/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Mercury0226/vibevault/releases/tag/v0.1.0

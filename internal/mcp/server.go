@@ -9,9 +9,9 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/secure"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/secure"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -21,10 +21,10 @@ type ServerOptions struct {
 	EnableSensitive bool
 }
 
-// RegisterTools creates and returns an MCP server with all VibeKey tools.
+// RegisterTools creates and returns an MCP server with all VibeVault tools.
 func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "vibekey",
+		Name:    "vibevault",
 		Version: "0.1.0",
 	}, nil)
 
@@ -45,7 +45,7 @@ func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "project_inspect",
-		Description: "Inspect the vibekey.toml for a project directory. Returns which profiles and env vars the project needs. No secret values.",
+		Description: "Inspect the vibevault.toml for a project directory. Returns which profiles and env vars the project needs. No secret values.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, args projectInspectArgs) (*mcp.CallToolResult, any, error) {
 		return h.projectInspect(ctx, args.ProjectRoot)
 	})
@@ -108,7 +108,7 @@ func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 	if opts.EnableSensitive {
 		mcp.AddTool(server, &mcp.Tool{
 			Name:        "env_inject",
-			Description: "Return the vibekey run command that injects all required env vars for the project into a subprocess. Does NOT execute the command.",
+			Description: "Return the vibevault run command that injects all required env vars for the project into a subprocess. Does NOT execute the command.",
 		}, func(ctx context.Context, req *mcp.CallToolRequest, args envInjectArgs) (*mcp.CallToolResult, any, error) {
 			return h.envInject(ctx, args.ProjectRoot, args.Command)
 		})
@@ -141,8 +141,8 @@ func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 	// --- MCP Resources ---
 
 	server.AddResource(&mcp.Resource{
-		URI:         "vibekey://vault/status",
-		Name:        "VibeKey Vault Status",
+		URI:         "vibevault://vault/status",
+		Name:        "VibeVault Vault Status",
 		Description: "Current vault unlock status, secret and profile counts. Read this to understand the vault state before taking actions.",
 		MIMEType:    "application/json",
 	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
@@ -150,9 +150,9 @@ func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 	})
 
 	server.AddResource(&mcp.Resource{
-		URI:         "vibekey://project/config",
-		Name:        "VibeKey Project Config",
-		Description: "Current project's vibekey.toml configuration showing linked profiles and env var mappings. No secret values.",
+		URI:         "vibevault://project/config",
+		Name:        "VibeVault Project Config",
+		Description: "Current project's vibevault.toml configuration showing linked profiles and env var mappings. No secret values.",
 		MIMEType:    "application/json",
 	}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
 		return h.resourceProjectConfig(ctx)
@@ -162,7 +162,7 @@ func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 
 	server.AddPrompt(&mcp.Prompt{
 		Name:        "setup-project",
-		Description: "Guide the user through setting up VibeKey for their project step by step.",
+		Description: "Guide the user through setting up VibeVault for their project step by step.",
 		Arguments: []*mcp.PromptArgument{
 			{Name: "project_root", Description: "Absolute path to the project root", Required: false},
 		},
@@ -172,7 +172,7 @@ func RegisterTools(store *vault.Store, opts ServerOptions) *mcp.Server {
 
 	server.AddPrompt(&mcp.Prompt{
 		Name:        "diagnose-issues",
-		Description: "Diagnose and fix common VibeKey issues with actionable suggestions.",
+		Description: "Diagnose and fix common VibeVault issues with actionable suggestions.",
 		Arguments: []*mcp.PromptArgument{
 			{Name: "project_root", Description: "Project root to diagnose", Required: false},
 		},
@@ -301,7 +301,7 @@ func (h *handler) secretsList(_ context.Context) (*mcp.CallToolResult, any, erro
 	return marshalText(map[string]interface{}{
 		"secrets": out,
 		"count":   len(out),
-		"note":    "Values are never returned via MCP. Use 'vibekey run' or 'vibekey materialize' to inject secrets.",
+		"note":    "Values are never returned via MCP. Use 'vibevault run' or 'vibevault materialize' to inject secrets.",
 	})
 }
 
@@ -366,8 +366,8 @@ func (h *handler) envMaterialize(_ context.Context, projectRoot, filename string
 	}
 	defer f.Close()
 
-	fmt.Fprintln(f, "# Generated by vibekey - DO NOT COMMIT")
-	fmt.Fprintln(f, "# Re-generate with: vibekey materialize")
+	fmt.Fprintln(f, "# Generated by vibevault - DO NOT COMMIT")
+	fmt.Fprintln(f, "# Re-generate with: vibevault materialize")
 
 	var varNames []string
 	for envVar, val := range envValues {
@@ -431,11 +431,11 @@ func (h *handler) envInject(_ context.Context, projectRoot, command string) (*mc
 		return textErr(err.Error())
 	}
 
-	cmd := fmt.Sprintf("vibekey run -- %s", command)
+	cmd := fmt.Sprintf("vibevault run -- %s", command)
 	unlocked, _ := h.store.IsUnlocked()
 	return marshalText(map[string]interface{}{
 		"command":        cmd,
-		"command_unlock": fmt.Sprintf("vibekey run --unlock -- %s", command),
+		"command_unlock": fmt.Sprintf("vibevault run --unlock -- %s", command),
 		"project":        projectRoot,
 		"vault_unlocked": unlocked,
 		"description":    "Run this command to start the process with all required secrets injected as environment variables. No secrets are written to disk. Use the command_unlock variant to auto-unlock if needed.",
@@ -479,7 +479,7 @@ func (h *handler) requirePolicy(projectRoot, operation string) error {
 		return err
 	}
 	if !allowed {
-		return fmt.Errorf("access denied: %s is not authorized for %q on this project.\n\nAsk the user to run:\n  vibekey policy allow %s --project %s --op %s\n\nOr re-run 'vibekey install %s' in the project directory for automatic setup.",
+		return fmt.Errorf("access denied: %s is not authorized for %q on this project.\n\nAsk the user to run:\n  vibevault policy allow %s --project %s --op %s\n\nOr re-run 'vibevault install %s' in the project directory for automatic setup.",
 			h.clientLabel(), operation, h.clientLabel(), projectRoot, operation, h.clientLabel())
 	}
 	return nil
@@ -655,7 +655,7 @@ func (h *handler) resourceVaultStatus(_ context.Context) (*mcp.ReadResourceResul
 	return &mcp.ReadResourceResult{
 		Contents: []*mcp.ResourceContents{
 			{
-				URI:      "vibekey://vault/status",
+				URI:      "vibevault://vault/status",
 				MIMEType: "application/json",
 				Text:     string(data),
 			},
@@ -671,7 +671,7 @@ func (h *handler) resourceProjectConfig(_ context.Context) (*mcp.ReadResourceRes
 
 	cfg, configPath, err := project.LoadConfigFromDir(projectRoot)
 	if err != nil {
-		return nil, fmt.Errorf("no vibekey.toml found: %w", err)
+		return nil, fmt.Errorf("no vibevault.toml found: %w", err)
 	}
 
 	envMap, _ := h.store.ResolveProfiles(cfg.VibeKey.Profiles)
@@ -704,7 +704,7 @@ func (h *handler) resourceProjectConfig(_ context.Context) (*mcp.ReadResourceRes
 	return &mcp.ReadResourceResult{
 		Contents: []*mcp.ResourceContents{
 			{
-				URI:      "vibekey://project/config",
+				URI:      "vibevault://project/config",
 				MIMEType: "application/json",
 				Text:     string(data),
 			},
@@ -734,23 +734,23 @@ func (h *handler) promptSetupProject(_ context.Context, req *mcp.GetPromptReques
 	stateLines = append(stateLines, fmt.Sprintf("Unlocked: %v", unlocked))
 	stateLines = append(stateLines, fmt.Sprintf("Project config: %v", cfgErr == nil))
 
-	prompt := fmt.Sprintf(`You are helping a user set up VibeKey for their project at: %s
+	prompt := fmt.Sprintf(`You are helping a user set up VibeVault for their project at: %s
 
 Current state:
 %s
 
 Guide them through the following steps as needed:
-1. If no secrets: help them store secrets with 'vibekey set <name>' or import from .env
-2. If no profiles: help create one with 'vibekey profile create <name>'  
-3. If no vibekey.toml: help link profiles with 'vibekey link --profiles <name>'
-4. If vault is locked: suggest 'vibekey unlock --ttl 1h'
-5. Show them how to use secrets: 'vibekey run -- <command>' or 'vibekey materialize'
+1. If no secrets: help them store secrets with 'vibevault set <name>' or import from .env
+2. If no profiles: help create one with 'vibevault profile create <name>'  
+3. If no vibevault.toml: help link profiles with 'vibevault link --profiles <name>'
+4. If vault is locked: suggest 'vibevault unlock --ttl 1h'
+5. Show them how to use secrets: 'vibevault run -- <command>' or 'vibevault materialize'
 
 Be concise and provide exact commands. Skip steps that are already done.`,
 		projectRoot, fmt.Sprintf("  %s", joinLines(stateLines)))
 
 	return &mcp.GetPromptResult{
-		Description: "Step-by-step VibeKey setup guidance",
+		Description: "Step-by-step VibeVault setup guidance",
 		Messages: []*mcp.PromptMessage{
 			{
 				Role:    "user",
@@ -780,7 +780,7 @@ func (h *handler) promptDiagnose(_ context.Context, req *mcp.GetPromptRequest) (
 		diagLines = append(diagLines, line)
 	}
 
-	prompt := fmt.Sprintf(`The user is having issues with VibeKey. Here are the diagnostic results:
+	prompt := fmt.Sprintf(`The user is having issues with VibeVault. Here are the diagnostic results:
 
 %s
 
@@ -794,7 +794,7 @@ Please analyze these results and:
 		joinLines(diagLines), report.StatusOK())
 
 	return &mcp.GetPromptResult{
-		Description: "VibeKey diagnostic analysis and fix suggestions",
+		Description: "VibeVault diagnostic analysis and fix suggestions",
 		Messages: []*mcp.PromptMessage{
 			{
 				Role:    "user",
@@ -835,8 +835,8 @@ func (h *handler) setupGuide(_ context.Context, projectRoot string) (*mcp.CallTo
 	if len(secrets) == 0 {
 		steps = append(steps, map[string]string{
 			"action":  "Store secrets",
-			"command": "vibekey set <service.key_name>",
-			"hint":    "Or import from .env file: vibekey import .env --profile myapp --link",
+			"command": "vibevault set <service.key_name>",
+			"hint":    "Or import from .env file: vibevault import .env --profile myapp --link",
 		})
 		status = "No secrets stored yet"
 	}
@@ -846,7 +846,7 @@ func (h *handler) setupGuide(_ context.Context, projectRoot string) (*mcp.CallTo
 	if len(profiles) == 0 && len(secrets) > 0 {
 		steps = append(steps, map[string]string{
 			"action":  "Create a profile",
-			"command": "vibekey profile create <name>",
+			"command": "vibevault profile create <name>",
 			"hint":    "Profiles group secrets with env var mappings",
 		})
 		status = "Secrets exist but no profiles"
@@ -857,11 +857,11 @@ func (h *handler) setupGuide(_ context.Context, projectRoot string) (*mcp.CallTo
 	if cfgErr != nil && len(profiles) > 0 {
 		steps = append(steps, map[string]string{
 			"action":  "Link profiles to project",
-			"command": "vibekey link --profiles <name>",
-			"hint":    "Creates vibekey.toml in the project root",
+			"command": "vibevault link --profiles <name>",
+			"hint":    "Creates vibevault.toml in the project root",
 		})
 		if status == "" {
-			status = "No vibekey.toml in project"
+			status = "No vibevault.toml in project"
 		}
 	}
 
@@ -870,7 +870,7 @@ func (h *handler) setupGuide(_ context.Context, projectRoot string) (*mcp.CallTo
 	if !unlocked && cfgErr == nil {
 		steps = append(steps, map[string]string{
 			"action":  "Unlock vault for sensitive operations",
-			"command": "vibekey unlock --ttl 1h",
+			"command": "vibevault unlock --ttl 1h",
 			"hint":    "Required for run/materialize. Or use --unlock flag inline.",
 		})
 		if status == "" {
@@ -884,7 +884,7 @@ func (h *handler) setupGuide(_ context.Context, projectRoot string) (*mcp.CallTo
 		if !allowed {
 			steps = append(steps, map[string]string{
 				"action":  "Authorize this MCP client",
-				"command": fmt.Sprintf("vibekey policy allow %s --project %s --op env_materialize,env_inject", h.clientLabel(), projectRoot),
+				"command": fmt.Sprintf("vibevault policy allow %s --project %s --op env_materialize,env_inject", h.clientLabel(), projectRoot),
 				"hint":    "Grants this AI tool permission to materialize/inject secrets for this project",
 			})
 			if status == "" {
@@ -897,7 +897,7 @@ func (h *handler) setupGuide(_ context.Context, projectRoot string) (*mcp.CallTo
 		status = "Ready"
 		steps = append(steps, map[string]string{
 			"action":  "All set! You can now use secrets",
-			"command": "vibekey run -- <your command>",
+			"command": "vibevault run -- <your command>",
 			"hint":    "Or use env_materialize / env_inject MCP tools",
 		})
 	}

@@ -1,4 +1,4 @@
-module github.com/Mercury0226/vibekey
+module github.com/Mercury0226/vibevault
 
 go 1.25
 

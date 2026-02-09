@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -44,12 +44,12 @@ var restoreCmd = &cobra.Command{
 func runBackup(cmd *cobra.Command, args []string) error {
 	output, _ := cmd.Flags().GetString("output")
 	if output == "" {
-		output = fmt.Sprintf("vibekey-backup-%s.vkb", time.Now().Format("20060102-150405"))
+		output = fmt.Sprintf("vibevault-backup-%s.vkb", time.Now().Format("20060102-150405"))
 	}
 
 	masterKey, err := vault.GetMasterKey()
 	if err != nil {
-		return fmt.Errorf("get master key: %w\n\nHave you run 'vibekey init'?", err)
+		return fmt.Errorf("get master key: %w\n\nHave you run 'vibevault init'?", err)
 	}
 
 	store, err := openStore()
@@ -116,7 +116,7 @@ func runRestore(cmd *cobra.Command, args []string) error {
 		backupFile = args[0]
 	}
 	if strings.TrimSpace(backupFile) == "" {
-		return fmt.Errorf("backup file is required\n\nUsage: vibekey restore <backup-file>\n   or: vibekey restore --file <backup-file>")
+		return fmt.Errorf("backup file is required\n\nUsage: vibevault restore <backup-file>\n   or: vibevault restore --file <backup-file>")
 	}
 
 	force, _ := cmd.Flags().GetBool("force")
@@ -174,7 +174,7 @@ func runRestore(cmd *cobra.Command, args []string) error {
 	fmt.Printf("  From:    %s\n", backupFile)
 	fmt.Printf("  Created: %s\n", backup.CreatedAt)
 	fmt.Println()
-	fmt.Println("Master key restored to OS keyring. Run 'vibekey status' to verify.")
+	fmt.Println("Master key restored to OS keyring. Run 'vibevault status' to verify.")
 	return nil
 }
 

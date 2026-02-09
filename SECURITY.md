@@ -2,13 +2,13 @@
 
 ## Reporting a Vulnerability
 
-We take the security of VibeKey seriously. If you discover a security vulnerability, please report it responsibly.
+We take the security of VibeVault seriously. If you discover a security vulnerability, please report it responsibly.
 
 ### Preferred: GitHub Security Advisory (recommended)
 
 Open a **private** GitHub Security Advisory:
 
-- <https://github.com/Mercury0226/vibekey/security/advisories/new>
+- <https://github.com/Mercury0226/vibevault/security/advisories/new>
 
 ### Alternative: Email
 
@@ -36,9 +36,9 @@ We will keep you informed throughout the process and credit you in the advisory 
 
 This policy covers:
 
-- The `vibekey` CLI binary
-- The local encrypted vault (`~/.vibekey/`)
-- The MCP server (`vibekey mcp-server`) and client installation helpers
+- The `vibevault` CLI binary
+- The local encrypted vault (`~/.vibevault/`)
+- The MCP server (`vibevault mcp-server`) and client installation helpers
 - The CI/CD GitHub Action (`action.yml`)
 - Installation scripts (`install.sh`, `install.ps1`)
 
@@ -46,7 +46,7 @@ This policy covers:
 
 - **Encryption**: Secret values are encrypted with AES-256-GCM using HKDF-SHA256 key derivation. The master key is stored in the OS keyring (Windows Credential Manager, macOS Keychain, Linux secret-service) and is **never written to disk**.
 - **No plaintext exposure**: MCP tools **never return** secret values in responses. AI models only see metadata (names, env var mappings).
-- **Time-limited access**: Sensitive operations are gated by unlock sessions with configurable TTL (`vibekey unlock --ttl`).
+- **Time-limited access**: Sensitive operations are gated by unlock sessions with configurable TTL (`vibevault unlock --ttl`).
 - **Audit logging**: Every secret access is logged with timestamp, client ID, project, and variable names (never values). Logs are HMAC-chained for tamper detection.
 - **File permissions**: Vault directory is created with mode `0700`; materialized files are set to `0600`.
 

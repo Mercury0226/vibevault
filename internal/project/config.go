@@ -9,11 +9,19 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-const ConfigFileName = "vibekey.toml"
+const (
+	// ConfigFileName is the preferred project config file name.
+	ConfigFileName = "vibevault.toml"
+	// LegacyConfigFileName is the old name, still supported for backward compat.
+	LegacyConfigFileName = "vibekey.toml"
+)
 
-// Config represents the project-level vibekey.toml file.
+// Config represents the project-level vibevault.toml (or vibekey.toml) file.
 // This file is safe to commit -- it never contains secret values.
 type Config struct {
+	// VibevaultSection is the new canonical section.
+	VibevaultSection VibeKeySection `toml:"vibevault"`
+	// VibeKey is the legacy section kept for backward compatibility.
 	VibeKey      VibeKeySection    `toml:"vibekey"`
 	EnvOverrides map[string]string `toml:"env_overrides,omitempty"`
 	ExtraSecrets map[string]string `toml:"extra_secrets,omitempty"`
@@ -24,7 +32,25 @@ type VibeKeySection struct {
 	Profiles []string `toml:"profiles"`
 }
 
-// FindConfig searches for vibekey.toml starting from dir and walking up.
+// EffectiveProfiles returns profiles from the new [vibevault] section if present,
+// otherwise falls back to the legacy [vibekey] section.
+func (c *Config) EffectiveProfiles() []string {
+	if len(c.VibevaultSection.Profiles) > 0 {
+		return c.VibevaultSection.Profiles
+	}
+	return c.VibeKey.Profiles
+}
+
+// Normalize populates the canonical VibevaultSection from legacy if needed,
+// so callers can always read VibevaultSection. It also back-fills VibeKey
+// so existing code referencing cfg.VibeKey.Profiles still works.
+func (c *Config) Normalize() {
+	profiles := c.EffectiveProfiles()
+	c.VibevaultSection.Profiles = profiles
+	c.VibeKey.Profiles = profiles
+}
+
+// FindConfig searches for vibevault.toml (preferred) or vibekey.toml starting from dir and walking up.
 func FindConfig(dir string) (string, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -32,9 +58,15 @@ func FindConfig(dir string) (string, error) {
 	}
 
 	for {
+		// Prefer the new name.
 		candidate := filepath.Join(dir, ConfigFileName)
 		if _, err := os.Stat(candidate); err == nil {
 			return candidate, nil
+		}
+		// Fallback to the legacy name.
+		legacy := filepath.Join(dir, LegacyConfigFileName)
+		if _, err := os.Stat(legacy); err == nil {
+			return legacy, nil
 		}
 
 		parent := filepath.Dir(dir)
@@ -44,19 +76,20 @@ func FindConfig(dir string) (string, error) {
 		dir = parent
 	}
 
-	return "", fmt.Errorf("%s not found (searched up from current directory)\n\nRun 'vibekey link --profiles <names>' to create one", ConfigFileName)
+	return "", fmt.Errorf("%s not found (searched up from current directory)\n\nRun 'vibevault link --profiles <names>' to create one", ConfigFileName)
 }
 
-// LoadConfig loads and parses a vibekey.toml file.
+// LoadConfig loads and parses a vibevault.toml (or vibekey.toml) file.
 func LoadConfig(path string) (*Config, error) {
 	var cfg Config
 	if _, err := toml.DecodeFile(path, &cfg); err != nil {
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
+	cfg.Normalize()
 	return &cfg, nil
 }
 
-// LoadConfigFromDir finds and loads vibekey.toml from the given directory (or parent).
+// LoadConfigFromDir finds and loads config from the given directory (or parent).
 func LoadConfigFromDir(dir string) (*Config, string, error) {
 	path, err := FindConfig(dir)
 	if err != nil {
@@ -69,7 +102,7 @@ func LoadConfigFromDir(dir string) (*Config, string, error) {
 	return cfg, path, nil
 }
 
-// WriteConfig writes a vibekey.toml to the given directory.
+// WriteConfig writes a vibevault.toml to the given directory.
 func WriteConfig(dir string, cfg *Config) (string, error) {
 	if strings.TrimSpace(dir) == "" {
 		return "", fmt.Errorf("config directory is required")
@@ -84,6 +117,9 @@ func WriteConfig(dir string, cfg *Config) (string, error) {
 	if cfg == nil {
 		return "", fmt.Errorf("config is required")
 	}
+	// Always ensure the canonical section is populated.
+	cfg.Normalize()
+
 	path := filepath.Join(dir, ConfigFileName)
 	f, err := os.Create(path)
 	if err != nil {
@@ -92,13 +128,25 @@ func WriteConfig(dir string, cfg *Config) (string, error) {
 	defer f.Close()
 
 	// Write a helpful header comment
-	fmt.Fprintln(f, "# VibeKey project configuration")
+	fmt.Fprintln(f, "# VibeVault project configuration")
 	fmt.Fprintln(f, "# This file is safe to commit -- it contains NO secret values.")
-	fmt.Fprintln(f, "# See: https://github.com/Mercury0226/vibekey")
+	fmt.Fprintln(f, "# See: https://github.com/Mercury0226/vibevault")
 	fmt.Fprintln(f)
 
+	// Write only the [vibevault] section (not the legacy [vibekey] one).
+	type writeConfig struct {
+		Vibevault    VibeKeySection    `toml:"vibevault"`
+		EnvOverrides map[string]string `toml:"env_overrides,omitempty"`
+		ExtraSecrets map[string]string `toml:"extra_secrets,omitempty"`
+	}
+	wc := writeConfig{
+		Vibevault:    cfg.VibevaultSection,
+		EnvOverrides: cfg.EnvOverrides,
+		ExtraSecrets: cfg.ExtraSecrets,
+	}
+
 	enc := toml.NewEncoder(f)
-	if err := enc.Encode(cfg); err != nil {
+	if err := enc.Encode(wc); err != nil {
 		return "", fmt.Errorf("encode %s: %w", path, err)
 	}
 

@@ -54,7 +54,7 @@ jobs:
           fail_ci_if_error: false
 
       - name: Build
-        run: go build -o vibekey${{ matrix.os == 'windows-latest' && '.exe' || '' }} ./cmd/vibekey
+        run: go build -o vibevault${{ matrix.os == 'windows-latest' && '.exe' || '' }} ./cmd/vibevault
 
   lint:
     runs-on: ubuntu-latest

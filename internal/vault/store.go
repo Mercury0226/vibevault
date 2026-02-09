@@ -27,13 +27,36 @@ type Store struct {
 	keyV1 []byte // legacy v1 key for migration
 }
 
-// DefaultVaultDir returns the default vault directory (~/.vibekey/).
+// DefaultVaultDir returns the default vault directory (~/.vibevault/).
+// For backward compatibility, if ~/.vibevault/ does not exist but ~/.vibekey/ does,
+// the old directory is automatically renamed. If renaming fails, the old path is used.
 func DefaultVaultDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("get home dir: %w", err)
 	}
-	return filepath.Join(home, ".vibekey"), nil
+
+	newDir := filepath.Join(home, ".vibevault")
+	oldDir := filepath.Join(home, ".vibekey")
+
+	// If the new directory already exists, use it directly.
+	if _, err := os.Stat(newDir); err == nil {
+		return newDir, nil
+	}
+
+	// If the old directory exists, try to migrate.
+	if info, err := os.Stat(oldDir); err == nil && info.IsDir() {
+		if renameErr := os.Rename(oldDir, newDir); renameErr == nil {
+			fmt.Fprintf(os.Stderr, "[vibevault] Migrated vault directory: %s -> %s\n", oldDir, newDir)
+			return newDir, nil
+		}
+		// Rename failed (e.g. cross-device); fall back to old directory with a warning.
+		fmt.Fprintf(os.Stderr, "[vibevault] Warning: could not migrate %s to %s; using old path\n", oldDir, newDir)
+		return oldDir, nil
+	}
+
+	// Neither exists; return the new path (will be created on first use).
+	return newDir, nil
 }
 
 // DefaultVaultPath returns the default vault database path.

@@ -3,7 +3,7 @@
 ## Automatic Setup
 
 ```bash
-vibekey install windsurf
+vibevault install windsurf
 # Restart Windsurf to activate
 ```
 
@@ -14,58 +14,58 @@ This writes the MCP configuration to Windsurf's config file.
 ```json
 {
   "mcpServers": {
-    "vibekey": {
-      "command": "/path/to/vibekey",
-      "args": ["mcp-server", "--client", "windsurf", "--token-env", "VIBEKEY_MCP_TOKEN"],
+    "vibevault": {
+      "command": "/path/to/vibevault",
+      "args": ["mcp-server", "--client", "windsurf", "--token-env", "VIBEVAULT_MCP_TOKEN"],
       "env": {
-        "VIBEKEY_MCP_TOKEN": "<generated-token>"
+        "VIBEVAULT_MCP_TOKEN": "<generated-token>"
       }
     }
   }
 }
 ```
 
-> Note: `vibekey install windsurf` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
+> Note: `vibevault install windsurf` generates a per-client token. Do not remove the `--client`/`--token-env` args or the `env` entry.
 
 ## Token Management
 
-- Install/repair config (safe to re-run): `vibekey install windsurf`
-- Rotate token (replaces the old token): `vibekey install windsurf --rotate-token`
-- Preview token/config: `vibekey install windsurf --dry-run`
-- Disable: remove the `vibekey` entry from `mcp_config.json`
+- Install/repair config (safe to re-run): `vibevault install windsurf`
+- Rotate token (replaces the old token): `vibevault install windsurf --rotate-token`
+- Preview token/config: `vibevault install windsurf --dry-run`
+- Disable: remove the `vibevault` entry from `mcp_config.json`
 
 ## Manual Setup
 
 1. Open Windsurf
 2. Go to **Settings** > **Cascade**
 3. Click **View raw config**
-4. Add the vibekey server entry
+4. Add the vibevault server entry
 
 Or edit the file directly:
 
 ```json
 {
   "mcpServers": {
-    "vibekey": {
-      "command": "/path/to/vibekey",
-      "args": ["mcp-server", "--client", "windsurf", "--token-env", "VIBEKEY_MCP_TOKEN"],
+    "vibevault": {
+      "command": "/path/to/vibevault",
+      "args": ["mcp-server", "--client", "windsurf", "--token-env", "VIBEVAULT_MCP_TOKEN"],
       "env": {
-        "VIBEKEY_MCP_TOKEN": "<generated-token>"
+        "VIBEVAULT_MCP_TOKEN": "<generated-token>"
       }
     }
   }
 }
 ```
 
-Replace `/path/to/vibekey` with the actual binary path.
+Replace `/path/to/vibevault` with the actual binary path.
 
 If you are doing a **first-time manual setup**, run:
 
 ```bash
-vibekey install windsurf --dry-run --activate-token
+vibevault install windsurf --dry-run --activate-token
 ```
 
-Then copy the generated config into `mcp_config.json`. If you're already installed, `vibekey install windsurf --dry-run` will show the current token/config.
+Then copy the generated config into `mcp_config.json`. If you're already installed, `vibevault install windsurf --dry-run` will show the current token/config.
 
 ## Config File Location
 
@@ -77,11 +77,11 @@ Then copy the generated config into `mcp_config.json`. If you're already install
 
 ## Usage in Windsurf
 
-After installing, VibeKey tools appear in the Cascade chat via the hammer (tools) icon. Tell Windsurf:
+After installing, VibeVault tools appear in the Cascade chat via the hammer (tools) icon. Tell Windsurf:
 
-> "Use vibekey to set up the environment for this project"
+> "Use vibevault to set up the environment for this project"
 
-Available VibeKey MCP tools include:
+Available VibeVault MCP tools include:
 
 - `profiles_list`
 - `project_inspect`

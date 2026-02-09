@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -15,7 +15,7 @@ func init() {
 	rootCmd.AddCommand(importCmd)
 
 	importCmd.Flags().String("profile", "", "Create a profile and add all imported secrets to it")
-	importCmd.Flags().Bool("link", false, "Also create vibekey.toml linking the profile (requires --profile)")
+	importCmd.Flags().Bool("link", false, "Also create vibevault.toml linking the profile (requires --profile)")
 	importCmd.Flags().Bool("overwrite", false, "Overwrite existing secrets without prompting")
 }
 
@@ -28,13 +28,13 @@ Each KEY=value line is stored as a secret. Environment variable names are
 automatically converted to dot notation (e.g., OPENAI_API_KEY -> openai.api_key).
 
 Use --profile to also create a profile with env var mappings for all imported
-secrets. Use --link to additionally create a vibekey.toml in the current directory.
+secrets. Use --link to additionally create a vibevault.toml in the current directory.
 
 Examples:
-  vibekey import .env
-  vibekey import .env --profile myapp
-  vibekey import .env --profile myapp --link
-  vibekey import .env.production --profile prod --overwrite`,
+  vibevault import .env
+  vibevault import .env --profile myapp
+  vibevault import .env --profile myapp --link
+  vibevault import .env.production --profile prod --overwrite`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		filePath := args[0]
@@ -147,18 +147,18 @@ Examples:
 		fmt.Println()
 		if profileName == "" {
 			fmt.Println("Next steps:")
-			fmt.Println("  vibekey profile create <name>     # Create a profile")
-			fmt.Println("  vibekey profile add <name> <secret> --env VAR  # Add mappings")
+			fmt.Println("  vibevault profile create <name>     # Create a profile")
+			fmt.Println("  vibevault profile add <name> <secret> --env VAR  # Add mappings")
 		} else if !doLink {
 			fmt.Println("Next steps:")
-			fmt.Printf("  vibekey link --profiles %s   # Link to current project\n", profileName)
-			fmt.Println("  vibekey unlock --ttl 1h           # Unlock for sensitive ops")
-			fmt.Println("  vibekey run -- npm run dev         # Run with secrets")
+			fmt.Printf("  vibevault link --profiles %s   # Link to current project\n", profileName)
+			fmt.Println("  vibevault unlock --ttl 1h           # Unlock for sensitive ops")
+			fmt.Println("  vibevault run -- npm run dev         # Run with secrets")
 		} else {
 			fmt.Println("Next steps:")
-			fmt.Println("  vibekey unlock --ttl 1h            # Unlock for sensitive ops")
-			fmt.Println("  vibekey run -- npm run dev          # Run with secrets")
-			fmt.Println("  vibekey materialize                 # Or write .env.local")
+			fmt.Println("  vibevault unlock --ttl 1h            # Unlock for sensitive ops")
+			fmt.Println("  vibevault run -- npm run dev          # Run with secrets")
+			fmt.Println("  vibevault materialize                 # Or write .env.local")
 		}
 
 		return nil

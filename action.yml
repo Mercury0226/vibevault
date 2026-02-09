@@ -1,5 +1,5 @@
-name: 'VibeKey Secret Injection'
-description: 'Install VibeKey and inject secrets from an encrypted backup into CI environment variables'
+name: 'VibeVault Secret Injection'
+description: 'Install VibeVault and inject secrets from an encrypted backup into CI environment variables'
 author: 'Mercury0226'
 
 branding:
@@ -8,7 +8,7 @@ branding:
 
 inputs:
   version:
-    description: 'VibeKey version to install (default: latest)'
+    description: 'VibeVault version to install (default: latest)'
     required: false
     default: 'latest'
   backup-file:
@@ -25,26 +25,26 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - name: Install VibeKey
+    - name: Install VibeVault
       shell: bash
       run: |
         if [ "${{ inputs.version }}" = "latest" ]; then
-          curl -sSf https://raw.githubusercontent.com/Mercury0226/vibekey/main/install.sh | bash
+          curl -sSf https://raw.githubusercontent.com/Mercury0226/vibevault/main/install.sh | bash
         else
-          VERSION="${{ inputs.version }}" curl -sSf https://raw.githubusercontent.com/Mercury0226/vibekey/main/install.sh | bash
+          VERSION="${{ inputs.version }}" curl -sSf https://raw.githubusercontent.com/Mercury0226/vibevault/main/install.sh | bash
         fi
 
     - name: Export secrets as environment variables
       shell: bash
       run: |
-        if [ -f "vibekey.toml" ] || [ -n "${{ inputs.profiles }}" ]; then
-          export VIBEKEY_BACKUP_PASSWORD="${{ inputs.backup-password }}"
+        if [ -f "vibevault.toml" ] || [ -n "${{ inputs.profiles }}" ]; then
+          export VIBEVAULT_BACKUP_PASSWORD="${{ inputs.backup-password }}"
           ARGS=()
           if [ -n "${{ inputs.profiles }}" ]; then
             ARGS+=(--profiles "${{ inputs.profiles }}")
           fi
-          vibekey ci export --backup "${{ inputs.backup-file }}" --password-env VIBEKEY_BACKUP_PASSWORD --github-env "${ARGS[@]}"
-          echo "VibeKey: secrets injected into environment"
+          vibevault ci export --backup "${{ inputs.backup-file }}" --password-env VIBEVAULT_BACKUP_PASSWORD --github-env "${ARGS[@]}"
+          echo "VibeVault: secrets injected into environment"
         else
-          echo "Warning: no vibekey.toml found and no profiles provided. Secrets not injected."
+          echo "Warning: no vibevault.toml found and no profiles provided. Secrets not injected."
         fi

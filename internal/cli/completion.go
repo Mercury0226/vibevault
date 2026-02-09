@@ -13,35 +13,35 @@ func init() {
 var completionCmd = &cobra.Command{
 	Use:   "completion [bash|zsh|fish|powershell]",
 	Short: "Generate shell completion script",
-	Long: `Generate a shell completion script for vibekey.
+	Long: `Generate a shell completion script for vibevault.
 
 To load completions:
 
 Bash:
-  $ source <(vibekey completion bash)
+  $ source <(vibevault completion bash)
   # To load completions for each session, execute once:
   # Linux:
-  $ vibekey completion bash > /etc/bash_completion.d/vibekey
+  $ vibevault completion bash > /etc/bash_completion.d/vibevault
   # macOS:
-  $ vibekey completion bash > $(brew --prefix)/etc/bash_completion.d/vibekey
+  $ vibevault completion bash > $(brew --prefix)/etc/bash_completion.d/vibevault
 
 Zsh:
   # If shell completion is not already enabled in your environment,
   # you will need to enable it. Execute the following once:
   $ echo "autoload -U compinit; compinit" >> ~/.zshrc
   # To load completions for each session, execute once:
-  $ vibekey completion zsh > "${fpath[1]}/_vibekey"
+  $ vibevault completion zsh > "${fpath[1]}/_vibevault"
   # You will need to start a new shell for this setup to take effect.
 
 Fish:
-  $ vibekey completion fish | source
+  $ vibevault completion fish | source
   # To load completions for each session, execute once:
-  $ vibekey completion fish > ~/.config/fish/completions/vibekey.fish
+  $ vibevault completion fish > ~/.config/fish/completions/vibevault.fish
 
 PowerShell:
-  PS> vibekey completion powershell | Out-String | Invoke-Expression
+  PS> vibevault completion powershell | Out-String | Invoke-Expression
   # To load completions for every new session, add the output to your profile:
-  PS> vibekey completion powershell >> $PROFILE
+  PS> vibevault completion powershell >> $PROFILE
 `,
 	DisableFlagsInUseLine: true,
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},

@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
+	"github.com/Mercury0226/vibevault/internal/project"
 )
 
 func TestResolveProjectEnv(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/Mercury0226/vibekey/internal/project"
+	"github.com/Mercury0226/vibevault/internal/project"
 )
 
 // EnvDiffResult holds the result of comparing project needs vs vault contents.
@@ -95,7 +95,7 @@ func (s *Store) ResolveProjectEnv(cfg *project.Config) (map[string]string, error
 		return nil, fmt.Errorf("config is required")
 	}
 	if len(cfg.VibeKey.Profiles) == 0 {
-		return nil, fmt.Errorf("no profiles linked (run 'vibekey link --profiles <names>')")
+		return nil, fmt.Errorf("no profiles linked (run 'vibevault link --profiles <names>')")
 	}
 
 	envValues, err := s.ResolveEnvValues(cfg.VibeKey.Profiles)

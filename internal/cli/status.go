@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Mercury0226/vibekey/internal/project"
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/project"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -18,7 +18,7 @@ func init() {
 var statusCmd = &cobra.Command{
 	Use:   "status",
 	Short: "Show vault, unlock, secrets, profiles, and project status",
-	Long:  "Displays a comprehensive overview of the VibeKey state including vault health, unlock sessions, stored secrets, profiles, and current project configuration.",
+	Long:  "Displays a comprehensive overview of the VibeVault state including vault health, unlock sessions, stored secrets, profiles, and current project configuration.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// Vault existence
 		exists, err := vault.VaultExists()
@@ -28,7 +28,7 @@ var statusCmd = &cobra.Command{
 		if !exists {
 			fmt.Println("Vault:     not initialized")
 			fmt.Println()
-			fmt.Println("Run 'vibekey init' to get started.")
+			fmt.Println("Run 'vibevault init' to get started.")
 			return nil
 		}
 
@@ -98,7 +98,7 @@ var statusCmd = &cobra.Command{
 		if err == nil {
 			cfg, configPath, loadErr := project.LoadConfigFromDir(dir)
 			if loadErr != nil {
-				fmt.Println("Project:   no vibekey.toml found")
+				fmt.Println("Project:   no vibevault.toml found")
 			} else {
 				fmt.Printf("Project:   %s\n", configPath)
 				if len(cfg.VibeKey.Profiles) > 0 {

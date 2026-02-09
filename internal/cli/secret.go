@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/Mercury0226/vibekey/internal/vault"
+	"github.com/Mercury0226/vibevault/internal/vault"
 	"github.com/spf13/cobra"
 )
 
@@ -109,7 +109,7 @@ var getCmd = &cobra.Command{
 		if !sec.UsedAt.IsZero() {
 			fmt.Printf("Last used:  %s\n", sec.UsedAt.Format("2006-01-02 15:04:05"))
 		}
-		fmt.Printf("Value:      *** (use 'vibekey run' or 'vibekey materialize' to inject)\n")
+		fmt.Printf("Value:      *** (use 'vibevault run' or 'vibevault materialize' to inject)\n")
 		return nil
 	},
 }
@@ -130,7 +130,7 @@ var listCmd = &cobra.Command{
 		}
 
 		if len(secrets) == 0 {
-			fmt.Println("No secrets stored yet. Use 'vibekey set <name>' to add one.")
+			fmt.Println("No secrets stored yet. Use 'vibevault set <name>' to add one.")
 			return nil
 		}
 

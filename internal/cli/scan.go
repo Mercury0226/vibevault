@@ -58,7 +58,7 @@ var ignoredExtensions = map[string]bool{
 
 // Ignore directories
 var ignoredDirs = map[string]bool{
-	".git": true, "node_modules": true, "vendor": true, ".vibekey": true,
+	".git": true, "node_modules": true, "vendor": true, ".vibevault": true,
 	"dist": true, "build": true, "__pycache__": true, ".next": true,
 	".cursor": true, ".vscode": true,
 }
@@ -81,9 +81,9 @@ and generic assignment patterns that might contain credentials.
 Use as a pre-commit hook to prevent accidental secret commits.
 
 Examples:
-  vibekey scan                    # Scan current directory
-  vibekey scan ./src              # Scan specific directory
-  vibekey scan --exclude '*.md'   # Exclude markdown files`,
+  vibevault scan                    # Scan current directory
+  vibevault scan ./src              # Scan specific directory
+  vibevault scan --exclude '*.md'   # Exclude markdown files`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dir := "."
@@ -114,7 +114,7 @@ Examples:
 		}
 
 		fmt.Printf("\n%d potential secret(s) found.\n", len(findings))
-		fmt.Println("Store them securely with: vibekey set <name>")
+		fmt.Println("Store them securely with: vibevault set <name>")
 
 		// Exit with non-zero for pre-commit hooks
 		os.Exit(1)
