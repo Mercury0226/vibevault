@@ -54,7 +54,7 @@ func (s *Store) GetAuditLog(limit int) ([]AuditEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query audit log: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var entries []AuditEntry
 	for rows.Next() {
@@ -75,7 +75,7 @@ func (s *Store) VerifyAuditChain() (bool, []int64, error) {
 	if err != nil {
 		return false, nil, fmt.Errorf("query audit log: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var badIDs []int64
 	var prevHash string
@@ -135,7 +135,7 @@ func (s *Store) ensureAuditHashColumns() error {
 	if err != nil {
 		return fmt.Errorf("audit_log schema: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var cid int
 		var name string

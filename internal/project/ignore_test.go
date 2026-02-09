@@ -48,7 +48,9 @@ func TestEnsureIgnoreFiles_Idempotent(t *testing.T) {
 	dir := t.TempDir()
 
 	// First call
-	EnsureIgnoreFiles(dir, ".env.local")
+	if _, _, err := EnsureIgnoreFiles(dir, ".env.local"); err != nil {
+		t.Fatalf("EnsureIgnoreFiles: %v", err)
+	}
 
 	// Second call should not duplicate entries
 	written, _, err := EnsureIgnoreFiles(dir, ".env.local")
@@ -68,7 +70,9 @@ func TestEnsureIgnoreFiles_Idempotent(t *testing.T) {
 
 func TestEnsureIgnoreFiles_WithGitDir(t *testing.T) {
 	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, ".git"), 0755)
+	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0755); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
 
 	written, _, err := EnsureIgnoreFiles(dir, ".env.local")
 	if err != nil {
@@ -95,7 +99,9 @@ func TestEnsureIgnoreFiles_WithGitDir(t *testing.T) {
 func TestEnsureIgnoreFiles_AIIgnorePatterns(t *testing.T) {
 	dir := t.TempDir()
 
-	EnsureIgnoreFiles(dir, ".env.local")
+	if _, _, err := EnsureIgnoreFiles(dir, ".env.local"); err != nil {
+		t.Fatalf("EnsureIgnoreFiles: %v", err)
+	}
 
 	aiFiles := []string{".cursorignore", ".clineignore", ".codeiumignore"}
 	for _, name := range aiFiles {
@@ -188,7 +194,9 @@ func TestEnsureIgnoreFile_ExistingContent(t *testing.T) {
 	path := filepath.Join(dir, ".gitignore")
 
 	// Create with existing content (no trailing newline)
-	os.WriteFile(path, []byte("node_modules"), 0644)
+	if err := os.WriteFile(path, []byte("node_modules"), 0644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
 
 	updated, err := ensureIgnoreFile(path, []string{".env.local"})
 	if err != nil {

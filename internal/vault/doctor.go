@@ -123,7 +123,7 @@ func (r *DiagnosticReport) checkVault() {
 		r.add("Vault", "error", fmt.Sprintf("open failed: %v", err), "vibevault init")
 		return
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 
 	secrets, _ := store.ListSecrets()
 	profiles, _ := store.ListProfiles()
@@ -150,7 +150,7 @@ func (r *DiagnosticReport) checkDBIntegrity(store *Store) {
 			r.add("DB integrity", "error", fmt.Sprintf("cannot open: %v", err), "")
 			return
 		}
-		defer s.Close()
+		defer func() { _ = s.Close() }()
 		store = s
 	}
 
@@ -191,7 +191,7 @@ func (r *DiagnosticReport) checkProfileReferences(store *Store) {
 		if err != nil {
 			return
 		}
-		defer s.Close()
+		defer func() { _ = s.Close() }()
 		store = s
 	}
 
@@ -228,7 +228,7 @@ func (r *DiagnosticReport) checkAuditChain(store *Store) {
 		if err != nil {
 			return
 		}
-		defer s.Close()
+		defer func() { _ = s.Close() }()
 		store = s
 	}
 

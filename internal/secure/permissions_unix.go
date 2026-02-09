@@ -16,5 +16,5 @@ func SetRestrictiveFilePermissions(path string) error {
 	if info.Mode()&os.ModeSymlink != 0 {
 		return fmt.Errorf("refuse to chmod symlink: %s", path)
 	}
-	return os.Chmod(path, 0600)
+	return os.Chmod(path, 0o600)
 }
